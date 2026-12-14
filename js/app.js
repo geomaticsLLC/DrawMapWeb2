@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix } from './config.js?v=79';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=79';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=79';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=79';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix } from './config.js?v=80';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=80';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=80';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=80';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -49,7 +49,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=79', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=80', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1141,11 +1141,11 @@ function drawNorthArrow(R) {
   ctx.font = uiFont(1.3, true);
   ctx.textBaseline = 'top';
   const nW = ctx.measureText('N').width, nH = 20 * dpr;
-  const cx = R.right - margin - Math.max(w, nW) / 2;
+  let cx = R.right - margin - Math.max(w, nW) / 2;
   const nTop = R.top + margin;
   const top = nTop + nH;
   let bw = Math.max(w, nW) + 8 * dpr, bh = nH + h + 8 * dpr, bx = cx - bw / 2, by = nTop - 4 * dpr;
-  if (rotation) { bx -= (bh - bw) / 2; bw = bh; }      // Turned: a square box, so the arrow fits at any angle.
+  if (rotation) { cx -= (bh - bw) / 2; bx = cx - bh / 2; bw = bh; }   // Turned: a square box (same right edge), so the arrow fits at any angle.
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
   ctx.fillRect(bx, by, bw, bh);
   northArrowBox = { left: bx, top: by, right: bx + bw, bottom: by + bh };
@@ -1634,7 +1634,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=79', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=80', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3405,7 +3405,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=79');
+    const m = await import('./testhooks.js?v=80');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
