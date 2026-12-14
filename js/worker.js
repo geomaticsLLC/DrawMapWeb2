@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue } from './config.js?v=78';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=78';
+import { numberOf, normalizeValue } from './config.js?v=79';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=79';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -633,8 +633,11 @@ function placeLabels(L, v, dpi, measure) {
         const cx = xs[e] - xs[a], cy = ys[e] - ys[a], chord = Math.hypot(cx, cy);
         if (chord >= need) {
           let ang = (Math.atan2(cy, cx) * 180) / Math.PI;
-          if (ang > 90) ang -= 180;
-          if (ang < -90) ang += 180;
+          // Upright on the screen: the map image may be turned v.rot degrees clockwise (Rotate).
+          let shown = ang + (v.rot || 0);
+          shown = ((shown % 360) + 540) % 360 - 180;
+          if (shown > 90) ang -= 180;
+          else if (shown < -90) ang += 180;
           // Just above the line (beside it when steep), so the line does not run through the text.
           const off = sz.h / 2 + pad / 2, rad = (ang * Math.PI) / 180;
           cands.push({ text: t, x: (xs[a] + xs[e]) / 2 + Math.sin(rad) * off, y: (ys[a] + ys[e]) / 2 - Math.cos(rad) * off, angle: ang, len: chord, width: sz.w, height: sz.h });
