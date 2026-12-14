@@ -75,7 +75,7 @@ files everywhere else so they cannot be committed by mistake.
 
 `data/maine/` holds public Maine data (E911 roads, road intersections and town boundaries) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
-the start page, or with the link `https://geomaticsllc.github.io/DrawMap/?data=maine`. Anything
+the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
 
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,

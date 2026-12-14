@@ -11,7 +11,7 @@
 param(
     [int]$Port = 8765,
     [string]$Data = '',
-    [string]$SampleData = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'DrawMapWeb\data')
+    [string]$SampleData = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'DrawMapWeb2\data')
 )
 $ErrorActionPreference = 'Stop'
 $webRoot = Split-Path -Parent $PSScriptRoot
@@ -92,9 +92,9 @@ while ($listener.IsListening) {
         $resp.AddHeader('Cache-Control', 'no-store')
         $path = [Uri]::UnescapeDataString($req.Url.AbsolutePath)
         if ($path.Split('/') -contains '..') { $resp.StatusCode = 403 }
-        elseif ($path.StartsWith('/DrawMap/data/')) {
-            # The sample data, as on GitHub Pages where it is read from the DrawMap site.
-            $full = Join-Path $SampleData ($path.Substring('/DrawMap/data/'.Length).Replace('/', '\'))
+        elseif ($path.StartsWith('/DrawMapWeb2/data/')) {
+            # The sample data, as on GitHub Pages where it is read from the DrawMapWeb2 site.
+            $full = Join-Path $SampleData ($path.Substring('/DrawMapWeb2/data/'.Length).Replace('/', '\'))
             if (Test-Path -LiteralPath $full -PathType Leaf) {
                 $type = if ($full.EndsWith('.json')) { 'application/json' } else { 'application/octet-stream' }
                 Send-File $req $resp $full $type
