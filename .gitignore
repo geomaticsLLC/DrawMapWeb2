@@ -1,0 +1,19 @@
+# Never commit map data or configuration (they stay on your computer).
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.sbn
+*.sbx
+*.qix
+*.sidx
+*.sidx_dump
+*.csv
+*.cfg
+*.zip
+*.jpg
+DrawMap*.txt
+
+# Except the public sample data published with the page (data\<name>\, listed in files.json).
+!/data/**

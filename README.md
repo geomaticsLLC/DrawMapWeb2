@@ -1,0 +1,343 @@
+# DrawMap Web
+
+DrawMap in a web browser. It draws the ESRI Shape file layers named in
+`DrawMap_LinesAndPoints.cfg`: points, lines and polygon outlines, in Lat/Lon, UTM, Web
+Mercator (a `.prj` naming `WGS_1984_Web_Mercator_Auxiliary_Sphere`) or State Plane
+(a Transverse Mercator `.prj` such as `NAD_1983_StatePlane_Maine_West_FIPS_1802_Feet`). It has
+the same tools as the Windows DrawMap:
+
+- Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
+- the pan buttons, mouse-wheel zoom and dragging
+- ID (at the bottom of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop
+- Find Street (on the **Tools** menu): type a street name, or part of one, and press Enter. One
+  match zooms straight to it; several are listed, and a click on a row zooms there. The street
+  is highlighted in yellow until Esc or the next Find.
+- Find Intersection (on the **Tools** menu): type two street names separated by `&`, for example
+  `MAIN ST & ELM`, to zoom to where they meet. One name lists every intersection on that street.
+- Find Address (on the **Tools** menu): type a house number and street, for example `25 MAIN ST`,
+  with `, TOWN` after it if the street is in more than one town. The road segment whose number
+  range holds it is highlighted in yellow. A red dot marks the house: at the number's share of the
+  way along the segment, 20 feet from the centerline at a right angle, on the side of the street
+  whose range holds the number (odd and even numbers each on their own side).
+- Manage Bookmarks (on the **Tools** menu): save the current map view under a name and zoom back to it
+  later with one click. Bookmarks are kept between sessions, so they are still there the next
+  time you open the page (see [Manage Bookmarks](#manage-bookmarks-saved-map-views) below).
+- Manage Markups (on the **Tools** menu): your own points and lines, each with a text, drawn on the
+  map in magenta. Click one in the list to go back to it at the scale it was made at (see
+  [Manage Markups](#manage-markups-your-own-points-and-lines) below).
+- Launch Google Map (on the **Tools** menu): opens Google Maps in a new tab at the center of the map, at
+  about the same scale. Google uses whole zoom levels only, so its scale is within about 1.4
+  times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
+  To come back to where you are in Google Maps, see
+  [Copying a location from Google Maps](#copying-a-location-from-google-maps) below.
+- Launch Street View (on the **Tools** menu): opens Google Street View in a new tab at the center
+  of the map, showing the street photo nearest that point. Where there is none close by, Google
+  says so or shows its map. Like Launch Google Map, this sends only the map center to Google.
+- Find Route (when the data has a road network): the fastest route between two clicked points; each
+  further click adds a leg, listed with its streets and the running total in miles. Esc removes it.
+- Measure Distance: each segment's bearing and distance, and the total distance, in feet and
+  miles; for example `Segment 1, N 45.7388 E, 1,089 ft (0.21 mi.)`. The bearing is a quadrant
+  bearing on the ellipsoid: N or S, a space, degrees with four decimals, a space, then E or W
+- Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
+  (on the ellipsoid, using an equal-area projection)
+- Go to Lat Lon: type a latitude and longitude and **Go to** centers the map there at the same
+  scale, with a pale yellow dot (Esc removes it); the point may be outside the map. Latitude up to
+  45 and longitude 65 to 72 west are accepted; the minus sign on the longitude may be left out.
+- Copy Lat Lon: then click a spot on the map; its latitude and longitude are copied as
+  `43.657012, -70.258134` (ready to paste into Go to Lat Lon or Google Maps), the spot gets the
+  pale yellow dot and the tool turns off. Esc or choosing it again cancels it.
+- a scale bar and a north arrow
+- a legend with a check box in front of each layer: a click turns the layer off or on, and the
+  choice is remembered in this browser (like the bookmarks) for each data folder
+- the map view is remembered: the next visit opens on the area shown when the page was closed
+  (Full Extent shows the whole map)
+
+The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
+**Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
+
+1. Find Street…, Find Intersection…, Find Address…, Find Route
+2. Go to Lat Lon…, Copy Lat Lon, Measure Distance, Measure Area, Drive-Time Area
+3. Launch Google Map, Launch Street View, Manage Bookmarks ▸, Manage Markups…
+4. ID
+
+A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
+list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
+button also ends it.
+
+## Privacy
+
+The page is plain HTML and JavaScript and has no server. When you open a folder, your browser
+reads the files on your own computer. Nothing is uploaded. Apart from the public sample data in
+`data/`, the repository holds only the program; `.gitignore` blocks Shape, DBF, CSV and .cfg
+files everywhere else so they cannot be committed by mistake.
+
+## Sample data
+
+`data/maine/` holds public Maine data (E911 roads, road intersections and town boundaries) with
+its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
+the start page, or with the link `https://geomaticsllc.github.io/DrawMap/?data=maine`. Anything
+in `data/` can be downloaded by anyone.
+
+To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
+.prj) and a `DrawMap_LinesAndPoints.txt`, run `tools/make-manifest.ps1` (GitHub Pages can't list
+a folder, so the page reads the `files.json` it writes), and open `?data=<name>`. GitHub refuses
+files over 100 MB, and a Pages site may hold at most 1 GB.
+
+## Using it
+
+1. Put `DrawMap_LinesAndPoints.cfg` in the folder that holds your Shape files, or in a folder
+   above them. Some browsers don't show .cfg files to web pages. If the page says it can't find
+   the file, rename it `DrawMap_LinesAndPoints.txt` (a .txt file whose name starts with
+   `DrawMap` is accepted).
+2. Open the page and click **Open Folder…**, then choose that folder. The browser asks you to
+   let the site view the files.
+3. Edge and Chrome remember the folder. On the next visit the map opens straight away, or
+   after one click on **Open "folder" again**. If Chrome offers **Allow on every visit**,
+   choose it so it doesn't ask again.
+
+Firefox and Safari work too, but they can't remember the folder, so you choose it each time.
+
+### Differences from the Windows DrawMap
+
+| Setting or feature | Web version |
+|---|---|
+| `LAYERn=` paths | Only the file name is used. The file is looked for in the opened folder and up to 3 levels of subfolders. |
+| `WORKING_FOLDER` and `LAYERn_CREATE_SIDX` | Accepted, but ignored. |
+| `.sidx` spatial index files | Not needed. ID finds the record number directly and reads only that record from the .DBF file. |
+
+All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
+`DIAMOND`, `CROSS` or `STAR` for points), size and color,
+`MAP_BACKGROUND_COLOR`, and `LOWER_LEFT_LAT_LON` / `UPPER_RIGHT_LAT_LON` (leave both out to
+draw the whole files).
+
+### Filled polygons (FILL_COLOR)
+
+Polygon layers are drawn as outlines unless they have a fill color (both versions):
+
+```
+LAYER3_FILL_COLOR=LIGHT GREEN
+LAYER3_FILL_OPACITY=40
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_FILL_COLOR` | Fill color, written like `SYMBOL_COLOR` (a name, `#RRGGBB` or `R,G,B`). Polygon layers only. The outline is still drawn on top in `SYMBOL_COLOR`, and holes (a lake inside a town) stay empty. |
+| `LAYERn_FILL_OPACITY` | How solid the fill is, in percent: 100 = solid (the default), 40 = see-through. |
+
+A fill hides the layers drawn under it. Lower layer numbers are drawn on top, so a filled
+layer is usually the last one.
+
+### Colors by value (COLOR_FIELD)
+
+Points, lines and polygons can be colored by the value of one of the layer's .DBF fields (all
+versions). Use `COLOR_VALUES` for single values, text or numbers:
+
+```
+LAYER3_COLOR_FIELD=PARTY
+LAYER3_COLOR_VALUES=D:BLUE:Democrat, R:RED:Republican, I:GREEN:Independent
+LAYER3_FILL_OPACITY=40
+```
+
+or `COLOR_RANGES` for ranges of numbers:
+
+```
+LAYER1_COLOR_FIELD=ELEV
+LAYER1_COLOR_RANGES=0-100:BLUE, 100-500:GREEN, 500-1000:ORANGE, 1000+:RED
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_COLOR_FIELD` | The field with the values. It needs `COLOR_VALUES` or `COLOR_RANGES` (one of them, not both). |
+| `LAYERn_COLOR_VALUES` | `value:color` or `value:color:name`, separated by commas. The name is shown in the legend; without one the value is shown. The whole value must match, but capitals and extra spaces do not count, and numbers match as numbers (`1` is also `1.0`). A value or name with a comma, semicolon or colon goes in double quotes. `""` is the blank value, for example `"":GRAY:No data`. |
+| `LAYERn_COLOR_RANGES` | The ranges and their colors, separated by commas. A range includes its lower number but not its upper one, so 100 is green here. `1000+` is 1000 and over; `<0` is under 0. Ranges may not overlap. |
+
+Colors are written like `SYMBOL_COLOR`. Points and lines are drawn in the color. Polygons are filled
+with it, as solid as `FILL_OPACITY` says, and keep their outline in `SYMBOL_COLOR`.
+
+Features with any other value keep the layer's own colors (polygons: `FILL_COLOR`, or no fill). The
+legend lists the values or ranges under the layer's name, with "other" for those features. Where
+points or lines cover each other, the highest range, or the last value in the list, is on top.
+
+The Windows version writes the field's values to a small file, `<shape name>.colors`, beside the
+Shape file. Copy it to the data folder with the Shape files, and the web versions read it instead
+of the whole .DBF file. Without it they read the .DBF file. The values' colors, names and ranges are not in the
+file, so you can change them without making it again.
+
+### Labels along lines (LABEL_FIELDS)
+
+A line layer can show labels, such as street names, when you zoom in (both versions):
+
+```
+LAYER2_LABEL_FIELDS=StreetName,Suffix
+LAYER2_LABEL_SCALE=500
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_LABEL_FIELDS` | The fields that make the label, joined with spaces (`Main` + `St` = `Main St`). Line layers only. |
+| `LAYERn_LABEL_SCALE` | Labels are shown when the map scale is this many feet to the inch on screen or less, that is, zoomed in at least that far (default 200). |
+
+Each label is black with a white halo, follows the direction of its line, sits just above it and is never upside down.
+To keep the map readable, some labels are left out:
+
+- Labels go first on the longest straight stretches of line.
+- A label that would overlap one already placed is left out.
+- A name is not repeated within about 3 inches on the screen.
+- A short or winding piece of line too short for its text gets no label.
+
+Labels are drawn on top of every layer and are hidden with their layer in the legend. The
+label texts are read once, after the map has loaded.
+
+The Windows version writes them to a small names file, `<shape name>.labels`, beside the Shape
+file (about 0.8 MB for the Maine roads, whose .DBF file is 70 MB). It is written again when the
+.DBF file or `LABEL_FIELDS` changes. Copy it to the web data folder with the Shape files (and
+run `tools\make-manifest.ps1`): the web version then downloads it instead of the whole .DBF file. Without it, or if it does not match the .DBF file, the web version reads the .DBF file.
+
+### Drive-Time Area
+
+**Tools ▾ → Drive-Time Area** (Windows and web; not the phone version) shows the roads you can drive to from a point in a given time.
+
+- Left-click the starting point, then type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). The point is moved to the nearest drivable road.
+- The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
+- It uses the same road network, speeds, one-way rules and penalties as **Find Route**, so it is there only when Find Route is.
+- Another left-click makes a new area. A right-click ends the tool (the area stays on the map); Esc removes the area.
+
+### Manage Bookmarks (saved map views)
+
+Use **Tools ▾ → Manage Bookmarks** to save a map view under a name and go back to it later. Both versions have it.
+
+- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view.
+- Click a name in the list to zoom to that view. You can go back with **&lt;Prev**.
+- To delete a bookmark, use the **✕** next to its name, then click **Delete?** (web). In Windows, use **Delete ▸ name** and answer Yes.
+
+Bookmarks are kept between sessions:
+
+| Version | Where bookmarks are kept |
+|---|---|
+| Windows | `DrawMap_Bookmarks.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. It is a plain text file with one bookmark per line: the name, then the lower-left and upper-right corners in longitude and latitude, separated by tabs. |
+| Web | This browser's local storage. Each data folder has its own list. Another browser or computer has its own bookmarks. Clearing the browser's site data deletes them. |
+
+### Manage Markups (your own points and lines)
+
+**Tools ▾ → Manage Markups** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
+
+- **New…** asks for **Point** or **Line** and the text. Then click the map: a point is one click; a line is a click for each of its points, then a right-click to finish. Esc cancels. The latitude and longitude of the points and the map scale on the screen are saved with it.
+- Every markup is drawn on the map in magenta, with its text beside the point or the middle of the line.
+- Click a markup in the list to center the map on it at the scale it was made at. You can go back with **&lt;Prev**.
+- **Delete** removes the markup picked in the list, after you answer OK (Windows: Yes).
+
+| Version | Where markups are kept |
+|---|---|
+| Windows | `DrawMap_Markups.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. One markup per line, separated by tabs: POINT or LINE, the text, the scale (meters per pixel), then the points as `lon,lat;lon,lat`. |
+| Web | This browser's local storage, one list per data folder, like the bookmarks. |
+
+### Copying a location from Google Maps
+
+Both versions (web and Windows) can take a location back from Google Maps through
+**Tools ▾ → Go to Lat Lon…**. There are two ways to copy it in Google Maps:
+
+**A point on the map (keeps DrawMap's scale)**
+
+1. Right-click the spot on the Google map.
+2. The first line of the menu is its latitude and longitude, for example `43.49260, -70.45340`.
+   Click that line: Google copies it ("Copied to clipboard").
+3. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+   **Go to**. The map centers on that spot at its current scale.
+
+**The center of Google's view (takes Google's scale)**
+
+1. Click once in the browser's address bar (it selects the whole address) and press **Ctrl+C**.
+   The address looks like `https://www.google.com/maps/@43.4926,-70.4534,15z/...`; `15z` is
+   Google's zoom level.
+2. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+   **Go to**. The map centers on Google's center and takes its scale.
+
+Notes:
+
+- The other way, from DrawMap to Google Maps: **Tools ▾ → Copy Lat Lon**, click the spot, then
+  paste into Google's search box and press Enter.
+- Do not use Google's **Share** button: its short `maps.app.goo.gl` link does not hold the
+  location, and DrawMap says so.
+- In satellite view the address holds a height instead of a zoom level, so DrawMap moves there
+  but keeps its own scale.
+- In the Google Maps phone app, touch and hold a spot: its coordinates appear in the search box
+  at the top, and a tap on them in the panel below copies them.
+
+### Find a name (LOOKUP_FIELDS)
+
+`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds a **Find &lt;label&gt;…** item (for example
+**Find Street…**) at the top of the **Tools ▾** menu (both versions); every layer with this
+setting gets its own item. Choose it, type a name, or part of one, and press Enter. Case is ignored and names that start with the text are listed
+first. One match zooms straight to it; several open a list showing every field named and the
+number of features. Click a row to zoom to it. The features found are highlighted in yellow
+until Esc or the next Find. Each index is built from its .DBF file at its first Find.
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_LOOKUP_FIELDS` | Fields listed for each match, e.g. `RD1,RD2,TOWN`. |
+| `LAYERn_LOOKUP_SEARCH` | Which of them are searched, e.g. `RD1,RD2` (default: the first). With two or more, `MAIN ST & ELM ST` finds where the two roads meet. |
+| `LAYERn_LOOKUP_SORT` | Fields the match list is sorted by, e.g. `TOWN` (default: names that start with the text first). |
+| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Find Intersection…** (default: the first field). |
+| `LAYERn_LOOKUP_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
+
+### Find Address (ADDRESS_RANGES)
+
+A line layer with house-number ranges gets a **Find Address…** item (both versions):
+
+```
+LAYER2_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
+LAYER2_ADDRESS_STREET=STREETNAME,SUFFIX
+LAYER2_ADDRESS_TOWN=LCITY
+LAYER2_ADDRESS_ORDER=3
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_ADDRESS_RANGES` | The four number fields: left from, left to, right from, right to. Left and right are as seen looking from the line's first point to its last (the usual E911 convention). |
+| `LAYERn_ADDRESS_STREET` | The street name fields, joined with spaces (`MAIN` + `ST` = `MAIN ST`). |
+| `LAYERn_ADDRESS_TOWN` | The town field (optional). With it, `25 MAIN ST, AUG` finds the town that starts with `AUG`. |
+| `LAYERn_ADDRESS_LABEL` | The menu item's label (default: `Address`). |
+| `LAYERn_ADDRESS_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
+
+An exact street name comes before names that only start with or contain the text. When the
+number is in no range, the message gives the street's lowest and highest numbers.
+
+### Street suffixes (STREET_SUFFIX_FILE)
+
+```
+STREET_SUFFIX_FILE=Street_Suffixes.csv
+LAYER2_LOOKUP_FIELDS=StreetName,Suffix,LCity
+LAYER2_LOOKUP_SUFFIX=Suffix
+```
+
+| Setting | Meaning |
+|---|---|
+| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find Address, and Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
+| `LAYERn_LOOKUP_SUFFIX` | A suffix field searched together with the first search field, so `MAIN ST` finds StreetName `MAIN` with Suffix `ST`. It must also be in `LOOKUP_FIELDS`. |
+
+## Publishing on GitHub Pages
+
+1. On github.com, create a new **public** repository, for example `drawmap`. Pages is free
+   for public repositories.
+2. Upload this folder's contents with **Add file → Upload files**, or push them with git. The
+   files must be at the top of the repository: `index.html`, `css/`, `js/`, `tools/`,
+   `.nojekyll`.
+3. Go to **Settings → Pages**. Under *Build and deployment*, choose **Deploy from a branch**,
+   then branch **main**, folder **/ (root)**, and click **Save**.
+4. After a minute or two the page is at `https://<your-account>.github.io/drawmap/`.
+   Bookmark it, or make a desktop shortcut to it.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html`, `css/app.css` | The page. |
+| `js/app.js` | Toolbar, map view, mouse and keyboard, ID, Measure, Window, Drag, scale bar, north arrow. |
+| `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
+| `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
+| `js/areatools.js` | The Measure Area tool's area calculation and reading a latitude and longitude (or a Google Maps address) for Go to Lat Lon (the same as `MainForm.AreaLatLon.vb`). |
+| `js/geo.js` | UTM, Web Mercator and State Plane (Transverse Mercator from the `.prj`) to Lat/Lon, and geodetic distance. These give the same results as DataService2. |
+| `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
+| `data/<name>/` | Public sample data sets; `files.json` lists the files (written by `tools/make-manifest.ps1`). |
+| `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`http://localhost:8765/?testdata`). |
+| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. |

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DrawMap</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css?v=78">
+</head>
+<body>
+  <div id="toolbar" role="toolbar" aria-label="Map tools">
+   <div class="tbrow">
+    <button id="btnFull" title="Show the whole search box again (original map)" disabled>Full Extent</button>
+    <span class="sep"></span>
+    <button id="btnZoomIn" title="Double the map scale" disabled>Zoom In</button>
+    <span class="sep"></span>
+    <button id="btnZoomOut" title="Halve the map scale" disabled>Zoom Out</button>
+    <span class="sep"></span>
+    <button data-pan="-1,0" title="Move the view to the left (west)" disabled>&#9664; L</button>
+    <button data-pan="1,0" title="Move the view to the right (east)" disabled>R &#9654;</button>
+    <button data-pan="0,1" title="Move the view up (north)" disabled>U &#9650;</button>
+    <button data-pan="0,-1" title="Move the view down (south)" disabled>&#9660; D</button>
+    <span class="sep"></span>
+    <button class="spacer" type="button" tabindex="-1" aria-hidden="true" disabled></button>
+    <button id="btnPrev" title="Show the previous map view again" disabled>&lt;Prev</button>
+    <button id="btnNext" title="Go forward again to the view shown before &lt;Prev" disabled>Next&gt;</button>
+    <span class="sep"></span>
+    <button id="btnZoomWindow" class="toggle" aria-pressed="false" title="Zoom to a window: left-click one corner, then right-click the opposite corner" disabled>Window</button>
+    <span class="sep"></span>
+    <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
+    <span class="sep"></span>
+    <!-- Tools: the list of DrawMapPC2: ID, Find >, Show >, Route >, Bookmarks..., Markups..., Google >.  The Find items are added by app.js. -->
+    <span class="menuWrap" id="toolsWrap">
+      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Find, Show, Route, Bookmarks, Markups and Google" disabled>Tools &#9662;</button>
+      <div id="toolsMenu" class="dropMenu" role="menu" hidden>
+        <button id="btnId" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Identify: then click near a symbol to see its DBF record; choose ID again or press Esc to stop" disabled>ID</button>
+        <div class="subWrap">
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">Find</button>
+          <div class="subMenu" role="menu">
+            <div id="findItems"></div>
+            <hr class="menuSep" role="separator">
+            <button id="btnLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Go to a latitude and longitude (or a pasted Google Maps address)" disabled>Lat-Lon&hellip;</button>
+          </div>
+        </div>
+        <div class="subWrap">
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">Show</button>
+          <div class="subMenu" role="menu">
+            <button id="btnCopyLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: each Lat, Lon is listed and copied to the clipboard" disabled>Lat-Lon</button>
+            <button id="btnMeasure" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click points; right-click finishes a line.  The lines stay on the map, numbered" disabled>Distance</button>
+            <button id="btnArea" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click the corners; right-click finishes an area.  The areas stay on the map, numbered" disabled>Area by polygon</button>
+            <button id="btnDriveTime" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Area within time limit: loading the road network..." disabled>Area within time limit</button>
+            <button id="btnRings" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Area by time rings: loading the road network..." disabled>Area by time rings</button>
+          </div>
+        </div>
+        <div class="subWrap">
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">Route</button>
+          <div class="subMenu" role="menu">
+            <button id="btnFromHere" class="menuItem" role="menuitem" title="Not available yet" disabled>Current location to a Find</button>
+            <button id="btnRoute" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Fastest route: left-click the start, then the stop" disabled>Start-Stop</button>
+            <button id="btnMultiStop" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Fastest route: left-click the start, then each stop; right-click finishes the route" disabled>Multi-Stop</button>
+          </div>
+        </div>
+        <button id="btnBookmarks" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Saved map views: pick one to zoom to it, New&hellip; to save this view, or Mark Here to number it and mark its center" disabled>Bookmarks&hellip;</button>
+        <button id="btnMarkups" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Points and lines with your own text, drawn on the map: New, Delete, or pick one to go there" disabled>Markups&hellip;</button>
+        <div class="subWrap">
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">Google</button>
+          <div class="subMenu" role="menu">
+            <button id="btnGoogle" class="menuItem" role="menuitem" title="Open Google Maps in a new tab at the center of this view, at about the same scale" disabled>Map</button>
+            <button id="btnStreetView" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Then left-click a street on the map: Google Street View opens in a new tab there" disabled>Street View</button>
+          </div>
+        </div>
+      </div>
+    </span>
+    <span class="spring"></span>
+    <button id="btnOpen" title="Open the folder with DrawMap_LinesAndPoints.cfg and the Shape files">Open Folder&hellip;</button>
+   </div>
+  </div>
+
+  <div id="mapArea">
+    <canvas id="map" tabindex="0" aria-label="Map"></canvas>
+    <div id="zoomLabel" aria-live="polite" title="Map scale: 1x shows the whole map frame"></div>
+    <div id="prompt" hidden></div>
+    <div id="measureLive" hidden></div>
+    <!-- Manage Markups: the list, with New, Delete and Cancel. -->
+    <div id="mkPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Markups</span><button type="button" id="mkClose" title="Cancel: close Markups">&#10005;</button></div>
+      <div id="mkList" class="panelList"></div>
+      <div class="mkButtons"><button type="button" id="mkNew">New&hellip;</button><button type="button" id="mkDelete" disabled>Delete</button><button type="button" id="mkCancelPanel">Cancel</button></div>
+    </div>
+    <!-- Manage Bookmarks: the saved views (click one to zoom to it), with New, Delete and Cancel. -->
+    <div id="bmPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Bookmarks</span><button type="button" id="bmPanelClose" title="Cancel: close Bookmarks">&#10005;</button></div>
+      <div id="bmList" class="panelList"></div>
+      <div class="mkButtons"><button type="button" id="bmPanelNew" title="Save the map view now on the screen under a name">New&hellip;</button><button type="button" id="bmPanelMark" title="Save this view under the next number and mark the center of the map with that number in a red circle">Mark Here</button><button type="button" id="bmPanelDelete" disabled>Delete</button><button type="button" id="bmPanelCancel">Cancel</button></div>
+    </div>
+    <!-- The window of a Show, Route or Google tool: what to do, the results, an optional button and Cancel. -->
+    <div id="showPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span id="showTitle"></span><button type="button" id="showClose" title="Cancel">&#10005;</button></div>
+      <div id="showHint"></div>
+      <pre id="showText"></pre>
+      <div class="mkButtons"><button type="button" id="showExtra" hidden></button><button type="button" id="showCancel">Cancel</button></div>
+    </div>
+
+    <div id="startPanel">
+      <h1>DrawMap</h1>
+      <p>Draws the Shape file layers named in <b>DrawMap_LinesAndPoints.cfg</b> (or the same file renamed <b>DrawMap_LinesAndPoints.txt</b>).</p>
+      <p>Open the folder that holds that file and the Shape files (.shp, .shx, .dbf, .prj).
+         The Shape files may also be in its subfolders.</p>
+      <p id="reopenRow" hidden><button id="btnReopen" class="big"></button></p>
+      <p><button id="btnStartOpen" class="big">Open Folder&hellip;</button></p>
+      <p class="note">Your files are read by this browser on your own computer.
+         Nothing is uploaded: this page has no server.</p>
+      <p>No data of your own?  <button id="btnSample">Show the Maine sample data</button><br>
+         <span class="note">Maine E911 roads, road intersections and town boundaries, published with
+         this page (about 65 MB is downloaded).</span></p>
+      <p class="note" id="browserNote" hidden>This browser cannot remember the folder, so you will
+         choose it each time.  Microsoft Edge and Google Chrome remember it.</p>
+      <input id="folderInput" type="file" webkitdirectory multiple hidden>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <span id="statusText">Open a folder to start.</span>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <span id="coordText"></span>
+  </div>
+
+  <dialog id="ringsDlg">
+    <form method="dialog">
+      <h2>Area by time rings</h2>
+      <div>Shade the roads you reach only in:</div>
+      <label><input type="checkbox" id="ring10"> 5 to 10 minutes (orange)</label>
+      <label><input type="checkbox" id="ring15"> 10 to 15 minutes (red)</label>
+      <div id="ringsNote" class="note"></div>
+      <div class="buttons"><button value="ok" id="ringsOk">OK</button><button type="button" id="ringsCancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="dtDlg">
+    <form method="dialog">
+      <h2>Area within time limit</h2>
+      <label for="dtMinutes">Minutes of driving (one or more, for example 5, 10, 15; up to 5 numbers, 120 at most):</label>
+      <input type="text" id="dtMinutes" size="30">
+      <div id="dtNote" class="note"></div>
+      <div class="buttons"><button value="ok" id="dtOk">OK</button><button type="button" id="dtCancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="mkDlg">
+    <form method="dialog">
+      <h2>New Markup</h2>
+      <label><input type="radio" name="mkKind" id="mkPoint" checked> Point: one click on the map</label>
+      <label><input type="radio" name="mkKind" id="mkLine"> Line: two or more left-clicks, right-click to end</label>
+      <label>Text: <input type="text" id="mkText" maxlength="200" size="36"></label>
+      <div id="mkNote" class="note"></div>
+      <div class="buttons"><button value="ok" id="mkOk">OK</button><button type="button" id="mkCancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="recordDlg">
+    <form method="dialog">
+      <h2 id="recordTitle"></h2>
+      <div id="recordInfo"></div>
+      <div class="tableWrap"><table id="recordTable"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+      <div class="buttons"><button type="button" id="recordCopy">Copy</button><button value="close" autofocus title="Close this record; ID stays on for the next click">Close</button><button value="cancel" title="Close this record and end ID">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="msgDlg">
+    <form method="dialog">
+      <h2 id="msgTitle"></h2>
+      <pre id="msgText"></pre>
+      <div class="buttons"><button value="ok" autofocus>OK</button></div>
+    </form>
+  </dialog>
+  <!-- A short note that closes itself (Copy Lat Lon). -->
+  <dialog id="noteDlg"><form method="dialog"><h2 id="noteTitle">Copy Lat Lon</h2><p id="noteText"></p>
+    <div class="buttons"><button value="cancel" id="noteCancel" title="End Copy Lat Lon">Cancel</button></div></form></dialog>
+
+  <dialog id="lookupDlg">
+    <form method="dialog">
+      <h2 id="lookupTitle"></h2>
+      <div class="tableWrap"><table id="lookupTable"><thead><tr></tr></thead><tbody></tbody></table></div>
+      <div id="lookupNote" class="note"></div>
+      <div class="buttons"><button value="cancel">Cancel</button><button value="ok" id="lookupOk">Zoom To</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="bmDlg">
+    <form method="dialog">
+      <h2>New Bookmark</h2>
+      <p><label for="bmName">Name for the map view now on the screen:</label><br>
+         <input id="bmName" maxlength="80" autocomplete="off"></p>
+      <p id="bmNote" class="note"></p>
+      <div class="buttons"><button type="button" id="bmCancel">Cancel</button><button value="ok" id="bmSave">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="latLonDlg">
+    <form method="dialog">
+      <h2>Go to Lat, Lon</h2>
+      <p id="latLonHelp" class="note"></p>
+      <div class="latLonGrid">
+        <label for="latText">Latitude:</label><input id="latText" autocomplete="off" maxlength="4000" spellcheck="false">
+        <label for="lonText">Longitude:</label><input id="lonText" autocomplete="off" maxlength="40" spellcheck="false">
+      </div>
+      <p id="latLonNote"></p>
+      <div class="buttons"><button type="button" id="latLonCancel">Cancel</button><button value="ok" id="latLonGo">Go to</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="findDlg">
+    <form method="dialog">
+      <h2 id="findTitle">Find</h2>
+      <p><label for="findText" id="findHelp"></label><br>
+         <input id="findText" type="search" autocomplete="off" maxlength="120"></p>
+      <select id="suffixList" size="12" aria-label="Street suffixes: click one to put it in the text" hidden></select>
+      <div class="buttons"><button type="button" id="findSuffix" class="left" aria-expanded="false" title="List the street suffixes (SUFFIX and VALUE); click one to put it in the text" hidden>List of Suffixes</button><button type="button" id="findCancel">Cancel</button><button value="ok" id="findOk">Find</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cfgDlg">
+    <form method="dialog">
+      <h2>Choose the configuration file</h2>
+      <p>This folder has no DrawMap_LinesAndPoints.cfg or .txt, but has these configuration files:</p>
+      <select id="cfgSelect" size="6"></select>
+      <div class="buttons"><button value="cancel">Cancel</button><button value="ok" id="cfgOk">Open</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=78"></script>
+</body>
+</html>

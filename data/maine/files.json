@@ -1,0 +1,313 @@
+[
+    {
+        "name":  "DrawMap_LinesAndPoints.txt",
+        "kind":  "file",
+        "size":  2765
+    },
+    {
+        "name":  "Building_Footprints.dbf",
+        "kind":  "file",
+        "size":  5034594,
+        "url":  "/DrawMap/data/maine/Building_Footprints.dbf"
+    },
+    {
+        "name":  "Building_Footprints.prj",
+        "kind":  "file",
+        "size":  425,
+        "url":  "/DrawMap/data/maine/Building_Footprints.prj"
+    },
+    {
+        "name":  "Building_Footprints.shp",
+        "kind":  "file",
+        "size":  1925220,
+        "url":  "/DrawMap/data/maine/Building_Footprints.shp"
+    },
+    {
+        "name":  "Building_Footprints.shx",
+        "kind":  "file",
+        "size":  81956,
+        "url":  "/DrawMap/data/maine/Building_Footprints.shx"
+    },
+    {
+        "name":  "Clifford_Park_Trails.dbf",
+        "kind":  "file",
+        "size":  992,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.dbf"
+    },
+    {
+        "name":  "Clifford_Park_Trails.prj",
+        "kind":  "file",
+        "size":  505,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.prj"
+    },
+    {
+        "name":  "Clifford_Park_Trails.sbn",
+        "kind":  "file",
+        "size":  236,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.sbn"
+    },
+    {
+        "name":  "Clifford_Park_Trails.sbx",
+        "kind":  "file",
+        "size":  132,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.sbx"
+    },
+    {
+        "name":  "Clifford_Park_Trails.shp",
+        "kind":  "file",
+        "size":  8836,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.shp"
+    },
+    {
+        "name":  "Clifford_Park_Trails.shx",
+        "kind":  "file",
+        "size":  180,
+        "url":  "/DrawMap/data/maine/Clifford_Park_Trails.shx"
+    },
+    {
+        "name":  "Contract_Zones.dbf",
+        "kind":  "file",
+        "size":  5020,
+        "url":  "/DrawMap/data/maine/Contract_Zones.dbf"
+    },
+    {
+        "name":  "Contract_Zones.prj",
+        "kind":  "file",
+        "size":  505,
+        "url":  "/DrawMap/data/maine/Contract_Zones.prj"
+    },
+    {
+        "name":  "Contract_Zones.shp",
+        "kind":  "file",
+        "size":  7628,
+        "url":  "/DrawMap/data/maine/Contract_Zones.shp"
+    },
+    {
+        "name":  "Contract_Zones.shx",
+        "kind":  "file",
+        "size":  236,
+        "url":  "/DrawMap/data/maine/Contract_Zones.shx"
+    },
+    {
+        "name":  "General_Zones.dbf",
+        "kind":  "file",
+        "size":  229794,
+        "url":  "/DrawMap/data/maine/General_Zones.dbf"
+    },
+    {
+        "name":  "General_Zones.prj",
+        "kind":  "file",
+        "size":  505,
+        "url":  "/DrawMap/data/maine/General_Zones.prj"
+    },
+    {
+        "name":  "General_Zones.sbn",
+        "kind":  "file",
+        "size":  580,
+        "url":  "/DrawMap/data/maine/General_Zones.sbn"
+    },
+    {
+        "name":  "General_Zones.sbx",
+        "kind":  "file",
+        "size":  148,
+        "url":  "/DrawMap/data/maine/General_Zones.sbx"
+    },
+    {
+        "name":  "General_Zones.shp",
+        "kind":  "file",
+        "size":  146604,
+        "url":  "/DrawMap/data/maine/General_Zones.shp"
+    },
+    {
+        "name":  "General_Zones.shx",
+        "kind":  "file",
+        "size":  484,
+        "url":  "/DrawMap/data/maine/General_Zones.shx"
+    },
+    {
+        "name":  "Maine_geodeticControlPts.dbf",
+        "kind":  "file",
+        "size":  7836793,
+        "url":  "/DrawMap/data/maine/Maine_geodeticControlPts.dbf"
+    },
+    {
+        "name":  "Maine_geodeticControlPts.prj",
+        "kind":  "file",
+        "size":  169,
+        "url":  "/DrawMap/data/maine/Maine_geodeticControlPts.prj"
+    },
+    {
+        "name":  "Maine_geodeticControlPts.shp",
+        "kind":  "file",
+        "size":  273296,
+        "url":  "/DrawMap/data/maine/Maine_geodeticControlPts.shp"
+    },
+    {
+        "name":  "Maine_geodeticControlPts.shx",
+        "kind":  "file",
+        "size":  78156,
+        "url":  "/DrawMap/data/maine/Maine_geodeticControlPts.shx"
+    },
+    {
+        "name":  "ME_E911ROADS Suffix Values.csv",
+        "kind":  "file",
+        "size":  1140,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS%20Suffix%20Values.csv"
+    },
+    {
+        "name":  "ME_E911ROADS.DBF",
+        "kind":  "file",
+        "size":  73453322,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.DBF"
+    },
+    {
+        "name":  "ME_E911ROADS.labels",
+        "kind":  "file",
+        "size":  839428,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.labels"
+    },
+    {
+        "name":  "ME_E911ROADS.prj",
+        "kind":  "file",
+        "size":  424,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.prj"
+    },
+    {
+        "name":  "ME_E911ROADS.rgraph",
+        "kind":  "file",
+        "size":  31214156,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.rgraph"
+    },
+    {
+        "name":  "ME_E911ROADS.shp",
+        "kind":  "file",
+        "size":  58886360,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.shp"
+    },
+    {
+        "name":  "ME_E911ROADS.shx",
+        "kind":  "file",
+        "size":  1239812,
+        "url":  "/DrawMap/data/maine/ME_E911ROADS.shx"
+    },
+    {
+        "name":  "ME_INTERSECTIONS.DBF",
+        "kind":  "file",
+        "size":  22977744,
+        "url":  "/DrawMap/data/maine/ME_INTERSECTIONS.DBF"
+    },
+    {
+        "name":  "ME_INTERSECTIONS.prj",
+        "kind":  "file",
+        "size":  145,
+        "url":  "/DrawMap/data/maine/ME_INTERSECTIONS.prj"
+    },
+    {
+        "name":  "ME_INTERSECTIONS.SHP",
+        "kind":  "file",
+        "size":  2604828,
+        "url":  "/DrawMap/data/maine/ME_INTERSECTIONS.SHP"
+    },
+    {
+        "name":  "ME_INTERSECTIONS.SHX",
+        "kind":  "file",
+        "size":  744308,
+        "url":  "/DrawMap/data/maine/ME_INTERSECTIONS.SHX"
+    },
+    {
+        "name":  "ME_Towns.dbf",
+        "kind":  "file",
+        "size":  65734,
+        "url":  "/DrawMap/data/maine/ME_Towns.dbf"
+    },
+    {
+        "name":  "ME_Towns.prj",
+        "kind":  "file",
+        "size":  424,
+        "url":  "/DrawMap/data/maine/ME_Towns.prj"
+    },
+    {
+        "name":  "ME_Towns.shp",
+        "kind":  "file",
+        "size":  6126736,
+        "url":  "/DrawMap/data/maine/ME_Towns.shp"
+    },
+    {
+        "name":  "ME_Towns.shx",
+        "kind":  "file",
+        "size":  7492,
+        "url":  "/DrawMap/data/maine/ME_Towns.shx"
+    },
+    {
+        "name":  "Overlay_Zones.dbf",
+        "kind":  "file",
+        "size":  37896,
+        "url":  "/DrawMap/data/maine/Overlay_Zones.dbf"
+    },
+    {
+        "name":  "Overlay_Zones.prj",
+        "kind":  "file",
+        "size":  505,
+        "url":  "/DrawMap/data/maine/Overlay_Zones.prj"
+    },
+    {
+        "name":  "Overlay_Zones.shp",
+        "kind":  "file",
+        "size":  871056,
+        "url":  "/DrawMap/data/maine/Overlay_Zones.shp"
+    },
+    {
+        "name":  "Overlay_Zones.shx",
+        "kind":  "file",
+        "size":  540,
+        "url":  "/DrawMap/data/maine/Overlay_Zones.shx"
+    },
+    {
+        "name":  "Parcel_Map-Block-Lot_ID.dbf",
+        "kind":  "file",
+        "size":  2422676,
+        "url":  "/DrawMap/data/maine/Parcel_Map-Block-Lot_ID.dbf"
+    },
+    {
+        "name":  "Parcel_Map-Block-Lot_ID.prj",
+        "kind":  "file",
+        "size":  425,
+        "url":  "/DrawMap/data/maine/Parcel_Map-Block-Lot_ID.prj"
+    },
+    {
+        "name":  "Parcel_Map-Block-Lot_ID.shp",
+        "kind":  "file",
+        "size":  240592,
+        "url":  "/DrawMap/data/maine/Parcel_Map-Block-Lot_ID.shp"
+    },
+    {
+        "name":  "Parcel_Map-Block-Lot_ID.shx",
+        "kind":  "file",
+        "size":  68812,
+        "url":  "/DrawMap/data/maine/Parcel_Map-Block-Lot_ID.shx"
+    },
+    {
+        "name":  "Parcels.dbf",
+        "kind":  "file",
+        "size":  6330169,
+        "url":  "/DrawMap/data/maine/Parcels.dbf"
+    },
+    {
+        "name":  "Parcels.prj",
+        "kind":  "file",
+        "size":  425,
+        "url":  "/DrawMap/data/maine/Parcels.prj"
+    },
+    {
+        "name":  "Parcels.shp",
+        "kind":  "file",
+        "size":  1968376,
+        "url":  "/DrawMap/data/maine/Parcels.shp"
+    },
+    {
+        "name":  "Parcels.shx",
+        "kind":  "file",
+        "size":  64108,
+        "url":  "/DrawMap/data/maine/Parcels.shx"
+    }
+]

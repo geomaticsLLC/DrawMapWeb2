@@ -1,0 +1,271 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  font: 12px "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #000;
+  background: #f0f0f0;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Toolbar */
+#toolbar {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid #d0d0d0;
+  background: #f5f5f5;
+  flex: none;
+}
+#toolbar .tbrow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  flex-wrap: wrap;           /* A narrow window wraps a row instead of scrolling it. */
+  white-space: nowrap;
+  min-height: 24px;
+}
+#toolbar .tbrow + .tbrow { border-top: 1px solid #e2e2e2; }
+#toolbar button {
+  font: inherit;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+#toolbar button:hover:not(:disabled) { background: #e3eefa; border-color: #a7c4e6; }
+#toolbar button:disabled { color: #a0a0a0; cursor: default; }
+#toolbar button.toggle[aria-pressed="true"] { background: #cce4f7; border-color: #3b84d6; }
+#toolbar button.id { font-weight: bold; }
+#toolbar .sep { width: 1px; height: 18px; background: #c8c8c8; margin: 0 3px; }
+#toolbar .spring { flex: 1; }
+#toolbar .tbrow[hidden], #toolbar button[hidden], #toolbar .sep[hidden] { display: none; }
+/* Tools drop-down list, and the Bookmarks list it opens (shown under the Tools button). */
+.menuWrap { position: relative; display: inline-block; }
+.dropMenu {
+  position: absolute; top: 100%; left: 0; z-index: 50;
+  min-width: 220px; max-height: 60vh; overflow-y: auto;
+  background: #fff; border: 1px solid #a0a0a0; box-shadow: 2px 3px 8px rgba(0,0,0,0.25);
+  padding: 3px 0;
+}
+.dropMenu[hidden] { display: none; }
+#toolsMenu { min-width: 190px; }
+#toolbar #toolsMenu button.menuItem {
+  display: block; width: 100%; text-align: left; border-radius: 0; padding: 5px 12px 5px 26px; position: relative; font-weight: normal;
+}
+#toolbar #toolsMenu button.menuItem[hidden] { display: none; }
+#toolsMenu hr.menuSep { border: 0; border-top: 1px solid #c8c8c8; margin: 3px 6px; }
+/* A tool that is on (Route, Distance) has a check mark. */
+#toolbar #toolsMenu button.menuItem[aria-pressed="true"] { background: #cce4f7; }
+#toolbar #toolsMenu button.menuItem[aria-pressed="true"]::before { content: "\2713"; position: absolute; left: 9px; }
+#findHelp { white-space: pre-line; }
+#findText { font: inherit; width: min(340px, 70vw); box-sizing: border-box; padding: 3px 5px; }
+/* Lat, Lon dialog */
+#latLonDlg .latLonGrid { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+#latLonDlg input { font: inherit; width: 180px; box-sizing: border-box; padding: 3px 5px; }
+#latLonHelp { margin: 0; max-width: 340px; white-space: pre-line; }
+#latLonNote { margin: 0; max-width: 340px; color: #b22222; min-height: 1.2em; }
+#bmName { font: inherit; width: min(300px, 70vw); box-sizing: border-box; padding: 3px 5px; }
+
+/* Map */
+#mapArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+/* Zoom scale: a box at the lower right corner of the map, always visible. */
+#zoomLabel {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: #ffd700;
+  border: 1px solid #8a7400;
+  padding: 2px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#zoomLabel:empty { display: none; }
+#map.cross { cursor: crosshair; }
+#map.move { cursor: move; }
+#map.grab { cursor: grab; }
+#map.grab.move { cursor: grabbing; }
+#map.legendRow, #map.legendRow.cross, #map.legendRow.grab { cursor: pointer; }   /* Over a legend row: a click turns the layer off or on. */
+#prompt {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffffe0;
+  border: 1px solid #000;
+  padding: 4px 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#measureBox {
+  position: absolute;
+  left: 8px;
+  top: 40px;
+  width: 580px;
+  max-width: calc(100% - 16px);
+  height: 110px;
+  font: inherit;
+  resize: none;
+  background: #fff;
+}
+/* Distance and Area: live bearing/distances or perimeter/area to the mouse, below the text box. */
+#measureLive {
+  position: absolute;
+  left: 8px;
+  top: 40px;
+  background: #f0fff0;
+  border: 1px solid #000;
+  padding: 4px 6px;
+  white-space: pre;            /* Keep the spaces between the parts, like the text box. */
+  pointer-events: none;
+}
+#measureLive[hidden] { display: none; }
+/* Route tool: the route's length, time and streets.  As tall as its text (long routes scroll). */
+#routeBox, #driveBox {
+  position: absolute;
+  left: 8px;
+  top: 40px;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(420px, calc(100% - 16px));
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 6px;
+  font: inherit;
+  white-space: pre;
+  background: #fff;
+  border: 1px solid #767676;
+  user-select: text;
+}
+#routeBox[hidden], #driveBox[hidden] { display: none; }
+#routeBox hr { border: 0; border-top: 1px solid #767676; margin: 4px 0; }
+
+/* Start panel */
+#startPanel {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 40px 48px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#startPanel h1 { font-size: 26px; font-weight: 600; margin: 0 0 12px; }
+#startPanel p { max-width: 640px; margin: 0 0 12px; }
+#startPanel .note { color: #555; font-size: 13px; }
+button.big { font: inherit; font-size: 15px; padding: 8px 18px; cursor: pointer; }
+
+/* Status bar */
+#statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 6px;
+  border-top: 1px solid #d0d0d0;
+  background: #f0f0f0;
+  flex: none;
+  white-space: nowrap;
+}
+#statusText { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#progress { width: 200px; height: 14px; }
+#coordText { width: 260px; text-align: right; }
+
+/* Dialogs */
+dialog {
+  border: 1px solid #888;
+  padding: 0;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+  font: inherit;
+}
+dialog form { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+dialog h2 { font-size: 14px; font-weight: 600; margin: 0; }
+dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+dialog .buttons button { font: inherit; min-width: 75px; padding: 3px 10px; }
+dialog .buttons button.left { margin-right: auto; }
+/* Find and Go to Lat Lon: windows that stay open beside the map (top right), not in front of it. */
+dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bottom: auto; margin: 0; z-index: 45; max-width: calc(100vw - 24px); }
+#suffixList { font-family: Consolas, 'Courier New', monospace; font-size: 13px; width: min(340px, 70vw); }
+#recordDlg { width: min(560px, 95vw); }
+#recordInfo { white-space: pre-line; }
+.tableWrap { max-height: 60vh; overflow: auto; border: 1px solid #ccc; }
+#recordTable { border-collapse: collapse; width: 100%; }
+#recordTable th, #recordTable td { border: 1px solid #ddd; padding: 2px 6px; text-align: left; vertical-align: top; }
+#recordTable th { background: #f3f3f3; position: sticky; top: 0; }
+#recordTable td:first-child { white-space: nowrap; width: 160px; }
+#msgDlg { max-width: min(700px, 95vw); }
+#noteDlg { padding: 16px 24px; }
+#noteDlg p { margin: 8px 0 0; font-size: 15px; }
+#msgText { white-space: pre-wrap; font: inherit; margin: 0; }
+#cfgSelect { font: inherit; min-width: 320px; }
+#lookupTable { border-collapse: collapse; min-width: 420px; }
+#lookupTable th, #lookupTable td { border: 1px solid #ddd; padding: 2px 8px; text-align: left; white-space: nowrap; }
+#lookupTable th { background: #f3f3f3; position: sticky; top: 0; }
+#lookupTable td.num { text-align: right; }
+#lookupTable tbody tr { cursor: pointer; }
+#lookupTable tbody tr:hover { background: #e3eefa; }
+#lookupTable tbody tr.sel { background: #cce4f7; }
+#lookupNote { font-size: 12px; color: #555; }
+/* Toolbar: a small blank spacer (a dummy button) after the pan buttons. */
+#toolbar button.spacer { visibility: hidden; width: 8px; min-width: 8px; padding: 0; }
+
+/* Manage Markups: a small panel at the upper right of the map. */
+.toolPanel { position: fixed; left: 0; top: 0; width: 300px; max-width: calc(100% - 16px); background: #fff; border: 1px solid #888; box-shadow: 0 4px 16px rgba(0,0,0,0.25); display: flex; flex-direction: column; z-index: 50; }
+.toolPanel[hidden] { display: none; }
+.toolPanel .mkHead { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 10px; background: #f0f0f0; border-bottom: 1px solid #ccc; font-weight: 600; cursor: move; touch-action: none; user-select: none; }
+.toolPanel .mkHead button { border: 0; background: none; font: inherit; cursor: pointer; padding: 2px 6px; }
+.panelList { max-height: 220px; min-height: 60px; overflow-y: auto; }
+.panelList .mkRow { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; padding: 4px 10px; cursor: pointer; }
+.panelList .mkRow:hover { background: #eef3ff; }
+.panelList .mkRow.selected { background: #dbe6ff; }
+.panelList .mkEmpty { padding: 6px 10px; color: #888; }
+.toolPanel .mkButtons { display: flex; gap: 8px; padding: 6px 8px; border-top: 1px solid #ccc; }
+.toolPanel .mkButtons button { font: inherit; min-width: 64px; padding: 3px 10px; }
+#mkDlg label { display: block; }
+#mkNote { color: #b00; min-height: 1em; }
+
+/* Drive-Time Area */
+#dtDlg label { display: block; max-width: 380px; }
+#dtDlg input { width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; }
+#dtNote { color: #b00; min-height: 1em; max-width: 380px; }
+#map.busy { cursor: progress; }
+
+/* Tools list: Find, Show, Route and Google open their own list to the right (mouse over, or a tap). */
+#toolsMenu { overflow: visible; max-height: none; }
+.subWrap { position: relative; }
+#toolbar #toolsMenu button.subHead::after { content: "\25B8"; position: absolute; right: 8px; }
+#toolbar #toolsMenu button.subHead { padding-right: 24px; }
+.subMenu {
+  display: none; position: absolute; left: 100%; top: -4px; z-index: 51; min-width: 210px;
+  background: #fff; border: 1px solid #a0a0a0; box-shadow: 2px 3px 8px rgba(0,0,0,0.25); padding: 3px 0;
+}
+.subWrap.open > .subMenu { display: block; }
+.subWrap.open > button.subHead { background: #e3eefa; }
+
+/* The window of a Show, Route or Google tool. */
+#showPanel { width: 460px; }
+#showHint { padding: 6px 10px; border-bottom: 1px solid #ccc; white-space: pre-line; }
+#showText { margin: 0; padding: 6px 10px; min-height: 60px; max-height: 260px; overflow: auto; font: inherit; white-space: pre-wrap; user-select: text; }
+#showText:empty { display: none; }
+#showPanel .mkButtons { justify-content: flex-end; }
+#showExtra[hidden] { display: none; }
+#ringsDlg label { display: block; }
+#bmPanel { width: 360px; }
