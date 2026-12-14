@@ -237,7 +237,7 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 .panelList .mkRow:hover { background: #eef3ff; }
 .panelList .mkRow.selected { background: #dbe6ff; }
 .panelList .mkEmpty { padding: 6px 10px; color: #888; }
-.toolPanel .mkButtons { display: flex; gap: 8px; padding: 6px 8px; border-top: 1px solid #ccc; }
+.toolPanel .mkButtons { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 8px; border-top: 1px solid #ccc; }   /* Cancel last: the lower right corner. */
 .toolPanel .mkButtons button { font: inherit; min-width: 64px; padding: 3px 10px; }
 #mkDlg label { display: block; }
 #mkNote { color: #b00; min-height: 1em; }
