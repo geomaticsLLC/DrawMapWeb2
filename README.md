@@ -53,6 +53,8 @@ the same tools as the Windows DrawMap:
 - a scale bar and a north arrow
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the
   choice is remembered in this browser (like the bookmarks) for each data folder
+- the version number, small and gray, at the upper right of the legend (for example `v84`): it is
+  the `?v=N` the page was loaded with, so it shows which release this browser is running
 - the map view is remembered: the next visit opens on the area shown when the page was closed
   (Full Extent shows the whole map)
 
@@ -378,4 +380,4 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
 | `data/<name>/` | Public sample data sets; `files.json` lists the files (written by `tools/make-manifest.ps1`). |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`http://localhost:8765/?testdata`). |
-| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. |
+| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. The page shows that number at the upper right of the legend. |

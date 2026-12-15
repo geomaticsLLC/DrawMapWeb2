@@ -32,9 +32,8 @@ const DRAG_PROMPT = 'Drag: hold the left mouse button down and move the mouse to
 const ID_PROMPT = 'Click near a symbol (Esc or another tool ends ID)';
 
 const $ = (id) => document.getElementById(id);
-// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown at the right of the status bar.
+// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown at the upper right of the legend.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
-$('appVersion').textContent = 'v' + APP_VERSION;
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -1228,7 +1227,10 @@ function drawLegend(R) {
   const checkW = Math.max(9 * dpr, Math.round(textH * 0.75));
   const tipW = cfg.layers.some((_, k) => hasMapTip(k)) ? checkW + gap : 0;   // The column of MapTip bubbles.
   const sx = pad + checkW + gap + tipW;   // Symbol sample, right of the check box (and the MapTip bubble).
-  const boxW = Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad);
+  ctx.font = uiFont(0.8);
+  const verText = 'v' + APP_VERSION, verW = ctx.measureText(verText).width;   // The release number, small, at the upper right.
+  ctx.font = uiFont();
+  const boxW = Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleW + 2 * (gap + verW + pad));
   const boxH = pad + titleH + rows.reduce((s, r) => s + r.h, 0) + pad;
   const x0 = Math.round(R.left + margin), y0 = Math.round(R.bottom - margin - boxH);
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
@@ -1239,6 +1241,10 @@ function drawLegend(R) {
   ctx.font = uiFont(1, true);
   ctx.fillStyle = '#000';
   ctx.fillText(LEGEND_TITLE, x0 + (boxW - titleW) / 2, y0 + pad + titleH / 2);
+  ctx.font = uiFont(0.8);
+  ctx.fillStyle = '#777';
+  ctx.fillText(verText, x0 + boxW - pad - verW, y0 + pad + titleH / 2);
+  ctx.fillStyle = '#000';
   ctx.font = uiFont();
   let y = y0 + pad + titleH;
   rows.forEach((r) => {
