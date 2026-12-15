@@ -284,3 +284,9 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
   font: inherit; max-width: calc(100vw - 20px);
 }
 #versionNotice button { flex: none; }
+
+/* Shortcuts panel: the keys and what they do. */
+#scPanel { width: auto; }
+#scTable { border-collapse: collapse; margin: 6px 10px; }
+#scTable td { padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
+#scTable td:first-child { font-weight: 600; }

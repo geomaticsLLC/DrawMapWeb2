@@ -66,12 +66,13 @@ the same tools as the Windows DrawMap:
   (Full Extent shows the whole map)
 
 The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
-**Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
+**Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
 
-1. ID, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`)
-2. Find ▸, Show ▸, Route ▸
-3. Bookmarks…, Markups…
-4. Google ▸ (Map, Street View)
+1. Shortcuts…
+2. ID, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`)
+3. Find ▸, Show ▸, Route ▸
+4. Bookmarks…, Markups…
+5. Google ▸ (Map, Street View)
 
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
@@ -82,6 +83,11 @@ button also ends it.
 Windows and web (each key does what its button does, and nothing while that button is grayed
 out; keys are ignored while you type in a box, or with Ctrl or Alt held down). The tooltips
 show the key too.
+
+**Tools ▾ → Shortcuts…** (the first entry), or the `?` key, opens this list in a small window that
+stays open while you use the map, so the keys keep working. Move it by its title bar; it opens
+again where you left it, also the next time (Windows: `DrawMap_Shortcuts.txt` in `WORKING_FOLDER`;
+web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 
 | Key | Does |
 |---|---|
@@ -98,7 +104,7 @@ show the key too.
 | `B` | Bookmarks… |
 | `M` | Markups… |
 | `Esc` | End the tool in use |
-| `?` | The list of keys |
+| `?` | Open or close the Shortcuts list |
 
 ## Privacy
 

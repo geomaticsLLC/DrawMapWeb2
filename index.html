@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=85">
+  <link rel="stylesheet" href="css/app.css?v=86">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -33,6 +33,8 @@
     <span class="menuWrap" id="toolsWrap">
       <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Find, Show, Route, Bookmarks, Markups and Google" disabled>Tools &#9662;</button>
       <div id="toolsMenu" class="dropMenu" role="menu" hidden>
+        <button id="btnShortcuts" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The keyboard shortcuts, in a panel that stays open (move it by its title bar; Cancel closes it) (key ?)" disabled>Shortcuts&hellip;</button>
+        <hr class="menuSep" role="separator">
         <button id="btnId" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Identify: then click near a symbol to see its DBF record; choose ID again or press Esc to stop" disabled>ID</button>
         <div class="subWrap" id="mapTipWrap" hidden>
           <button class="menuItem subHead" type="button" aria-haspopup="menu">MapTips</button>
@@ -98,6 +100,12 @@
       <div class="mkHead"><span>Markups</span><button type="button" id="mkClose" title="Cancel: close Markups">&#10005;</button></div>
       <div id="mkList" class="panelList"></div>
       <div class="mkButtons"><button type="button" id="mkNew">New&hellip;</button><button type="button" id="mkDelete" disabled>Delete</button><button type="button" id="mkCancelPanel">Cancel</button></div>
+    </div>
+    <!-- Shortcuts: the keyboard shortcuts.  It stays open while the map is used; Cancel closes it. -->
+    <div id="scPanel" class="toolPanel" hidden>
+      <div class="mkHead"><span>Shortcuts</span><button type="button" id="scClose" title="Cancel: close Shortcuts">&#10005;</button></div>
+      <table id="scTable"></table>
+      <div class="mkButtons"><button type="button" id="scCancel">Cancel</button></div>
     </div>
     <!-- Manage Bookmarks: the saved views (click one to zoom to it), with New, Delete and Cancel. -->
     <div id="bmPanel" class="toolPanel" hidden>
@@ -237,6 +245,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=85"></script>
+  <script type="module" src="js/app.js?v=86"></script>
 </body>
 </html>

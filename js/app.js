@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=85';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=85';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=85';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=85';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=86';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=86';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=86';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=86';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -39,6 +39,7 @@ const ctx = canvas.getContext('2d');
 const ui = {
   full: $('btnFull'), zoomIn: $('btnZoomIn'), zoomOut: $('btnZoomOut'), zoomWindow: $('btnZoomWindow'), drag: $('btnDrag'),
   prev: $('btnPrev'), next: $('btnNext'),
+  shortcuts: $('btnShortcuts'),
   id: $('btnId'), measure: $('btnMeasure'), open: $('btnOpen'), zoomLabel: $('zoomLabel'),
   bookmarks: $('btnBookmarks'), markups: $('btnMarkups'),
   tools: $('btnTools'), toolsMenu: $('toolsMenu'), findItems: $('findItems'),
@@ -51,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=85', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=86', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -392,7 +393,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   for (const b of [ui.route, ui.multiStop, ui.driveTime, ui.rings]) b.disabled = !(loaded && routeReady);
   recordView();
@@ -1689,7 +1690,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=85', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=86', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2624,8 +2625,42 @@ document.addEventListener('keydown', (e) => {
 const SHORTCUT_HELP = [
   ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
   ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
-  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'This list'],
-].map(([k, t]) => `${k.padEnd(8)} ${t}`).join('\n');
+  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
+];
+
+// Tools > Shortcuts... (or the ? key): the keys in a panel that stays open while the map is used.
+// It moves by its title bar (as the Markups and Bookmarks panels) and opens again where it was
+// left, also on the next visit (this browser's local storage).  Cancel or choosing it again closes it.
+const SC_POS_KEY = 'drawmap.shortcutsPos';
+function toggleShortcutsPanel() {
+  const panel = $('scPanel');
+  if (!panel.hidden) { closeShortcutsPanel(); return; }
+  const table = $('scTable');
+  if (!table.rows.length) {
+    for (const [k, t] of SHORTCUT_HELP) {
+      const tr = table.insertRow();
+      tr.insertCell().textContent = k;
+      tr.insertCell().textContent = t;
+    }
+  }
+  panel.hidden = false;
+  if (!panelPos.scPanel) {
+    try { const p = JSON.parse(localStorage.getItem(SC_POS_KEY)); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) panelPos.scPanel = p; } catch { /* None saved. */ }
+  }
+  if (!panelPos.scPanel) {                        // The first time: the lower right of the map, clear of the other panels.
+    const m = $('mapArea').getBoundingClientRect(), r = panel.getBoundingClientRect();
+    panelPos.scPanel = { x: m.right - r.width - 12, y: m.bottom - r.height - 44 };
+  }
+  placePanel(panel);
+  ui.shortcuts.setAttribute('aria-pressed', 'true');
+}
+function closeShortcutsPanel() {
+  const panel = $('scPanel');
+  if (panel.hidden) return;
+  panel.hidden = true;
+  ui.shortcuts.setAttribute('aria-pressed', 'false');
+  try { if (panelPos.scPanel) localStorage.setItem(SC_POS_KEY, JSON.stringify(panelPos.scPanel)); } catch { /* Not saved. */ }
+}
 
 function pressButton(b) {
   if (!b || b.disabled) return false;
@@ -2661,7 +2696,7 @@ document.addEventListener('keydown', (e) => {
         done = true;
       }
       break;
-    case '?': showMessage('Keyboard shortcuts', SHORTCUT_HELP); done = true; break;
+    case '?': if (!ui.toolsMenu.hidden) closeToolsMenu(); toggleShortcutsPanel(); done = true; break;
   }
   if (done) e.preventDefault();
 });
@@ -2673,6 +2708,9 @@ function addKeyTips() {
   ['Left arrow', 'Right arrow', 'Up arrow', 'Down arrow'].forEach((k, i) => add(ui.pans[i], k));
   add(ui.prev, 'P'); add(ui.next, 'N'); add(ui.zoomWindow, 'W'); add(ui.drag, 'D');
   add(ui.id, 'I'); add(ui.bookmarks, 'B'); add(ui.markups, 'M');
+  ui.shortcuts.onclick = () => { closeToolsMenu(); toggleShortcutsPanel(); };
+  $('scCancel').onclick = closeShortcutsPanel;
+  $('scClose').onclick = closeShortcutsPanel;
 }
 addKeyTips();
 
@@ -2705,7 +2743,7 @@ $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const isTool = b === ui.zoomWindow || b === ui.drag ||
-    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !b.closest('#mapTipItems'));
+    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !b.closest('#mapTipItems') && b !== ui.shortcuts);
   if (isTool) endOtherTools(b);
 });
 
@@ -3785,7 +3823,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=85');
+    const m = await import('./testhooks.js?v=86');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
