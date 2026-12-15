@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=87';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=87';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=87';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=87';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=88';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=88';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=88';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=88';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=87', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=88', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -528,7 +528,7 @@ function paint() {
   drawMarkups();              // Manage Markups.
   drawMarks();                // Bookmarks > Mark Here.
   drawGoToDot();              // Lat, Lon.
-  drawCountBox();             // Show > Count in Box.
+  drawCountBox();             // Show > Counts within a box.
   drawZoomWindow();
   ctx.restore();
   if (!dragging) scheduleSaveLastView();
@@ -1064,14 +1064,14 @@ function drawGoToDot() {
   ctx.stroke();
 }
 
-// ---- Show > Count in Box (as DrawMapPC2's MainForm.Count.vb) ----
+// ---- Show > Counts within a box (as DrawMapPC2's MainForm.Count.vb) ----
 // Drag a box on the map: the features of each layer drawn on the map that have any part inside it
-// are counted and listed in the Count in Box window; a layer with LAYERn_COUNT_SUM also gets the
+// are counted and listed in the Counts within a box window; a layer with LAYERn_COUNT_SUM also gets the
 // totals of those number fields, and one with LAYERn_COUNT_GROUP a line per value of that field.
 // The box stays on the map until the next box or the end of the tool.  The field values are read
 // from the .DBF files by the worker, once, the first time they are needed.
 let countMode = false, countDrag = null, countBox = null, countVersion = 0;
-const COUNT_PROMPT = 'Count in Box: drag a box on the map (hold the left button down).  Esc, Cancel or another tool ends it.';
+const COUNT_PROMPT = 'Counts within a box: drag a box on the map (hold the left button down).  Esc, Cancel or another tool ends it.';
 
 function setCountMode(on) {
   countMode = on;
@@ -1081,11 +1081,11 @@ function setCountMode(on) {
   ui.count.setAttribute('aria-pressed', String(on));
   showPrompt(on ? COUNT_PROMPT : '');
   if (on) {
-    openShowWin('count', 'Count in Box', 'Drag a box on the map: the features with any part inside it are counted for each layer drawn.  ' +
-      'Layers with COUNT_SUM and COUNT_GROUP get totals.  Cancel or Esc ends Count in Box.',
+    openShowWin('count', 'Counts within a box', 'Drag a box on the map: the features with any part inside it are counted for each layer drawn.  ' +
+      'Layers with COUNT_SUM and COUNT_GROUP get totals.  Cancel or Esc ends Counts within a box.',
       { label: 'Copy', onclick: () => {
         const t = $('showText').textContent;
-        if (t) navigator.clipboard.writeText(t).then(() => setStatus('Count in Box: the list was copied to the clipboard.'), () => setStatus('The list could not be copied.'));
+        if (t) navigator.clipboard.writeText(t).then(() => setStatus('Counts within a box: the list was copied to the clipboard.'), () => setStatus('The list could not be copied.'));
       } });
   } else closeShowWin('count');
   setCursor();
@@ -1135,10 +1135,10 @@ async function countInBox(box) {
   }
   setShowText(lines.join('\n'));
   $('showText').scrollTop = 0;
-  setStatus('Count in Box: see the Count in Box window.');
+  setStatus('Counts within a box: see the Counts within a box window.');
 }
 
-/** The Shape file's name without its folder and extension, for the Count in Box list. */
+/** The Shape file's name without its folder and extension, for the Counts within a box list. */
 function shapeTitle(k) {
   const p = cfg.layers[k].shapePath || '';
   return p.split(/[\\/]/).pop().replace(/\.shp$/i, '');
@@ -1788,7 +1788,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=87', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=88', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2574,7 +2574,7 @@ canvas.addEventListener('pointerdown', (e) => {
       return;
     }
   }
-  if (countMode && e.button === 0 && data && mapScale > 0) {   // Count in Box: the drag draws the box.
+  if (countMode && e.button === 0 && data && mapScale > 0) {   // Counts within a box: the drag draws the box.
     countDrag = { a: mapPos(e), b: mapPos(e) };
     canvas.setPointerCapture(e.pointerId);
     return;
@@ -2627,7 +2627,7 @@ canvas.addEventListener('pointermove', (e) => {
     zoomMouse = p;
     invalidate();
   }
-  if (countDrag) { countDrag.b = p; invalidate(); }       // Count in Box: the box follows the mouse.
+  if (countDrag) { countDrag.b = p; invalidate(); }       // Counts within a box: the box follows the mouse.
   if (measureMode && measurePoints.length > 0 && !measureFinished && e.pointerType === 'mouse') {   // Distance: the rubber band follows the mouse.
     measureMouse = p;
     updateMeasureLive();
@@ -2643,7 +2643,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (legendClick) { legendClick = false; return; }   // That click was on the legend.
   if (rotating) { endRotateDrag(); return; }
   const p = mapPos(e);
-  if (countDrag) { countMouseUp(p); return; }            // Count in Box: the box is done.
+  if (countDrag) { countMouseUp(p); return; }            // Counts within a box: the box is done.
   if (zoomWindowMode) {
     zoomWindowClick(e.button, p);
   } else if (e.button === 0) {
@@ -2711,7 +2711,7 @@ document.addEventListener('keydown', (e) => {
   else if (toolWin) closeToolWin();                   // Find, Go to Lat Lon, Bookmarks, Markups.
   else if (idMode) setIdMode(false);
   else if (copyMode) setCopyMode(false);
-  else if (countMode) setCountMode(false);               // Count in Box: end it and remove the box.
+  else if (countMode) setCountMode(false);               // Counts within a box: end it and remove the box.
   else if (streetViewMode) setStreetViewMode(false);
   else if (driveMode) escapeDrive();
   else if (measureMode) setMeasureMode(false);
@@ -3932,7 +3932,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=87');
+    const m = await import('./testhooks.js?v=88');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }

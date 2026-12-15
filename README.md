@@ -44,7 +44,7 @@ the same tools as the Windows DrawMap:
   bearing on the ellipsoid: N or S, a space, degrees with four decimals, a space, then E or W
 - Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
-- Count in Box: drag a box on the map; the features of each layer inside it are counted, with totals
+- Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
   of number fields by a field if the configuration names them (for example parcels by zone with
   total acres; see below)
 - Go to Lat Lon: type a latitude and longitude and **Go to** centers the map there at the same
@@ -294,9 +294,9 @@ not drawn or labelled, and ID, MapTips and Street View skip it; its check box st
 its name in the legend turns gray. Find still finds its features. Each value must be a number
 greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
-### Count in Box (COUNT_GROUP, COUNT_SUM)
+### Counts within a box (COUNT_GROUP, COUNT_SUM)
 
-**Tools ▾ → Show ▸ → Count in Box** (Windows and web; not the phone version) counts the features
+**Tools ▾ → Show ▸ → Counts within a box** (Windows and web; not the phone version) counts the features
 in a box you drag on the map, for each layer drawn there, and can total a number field, for
 example parcels by zone with their total acres:
 
@@ -310,13 +310,13 @@ LAYER4_COUNT_SUM=ACRES
 | `LAYERn_COUNT_GROUP` | One DBF field: the features in the box are also counted for each value of this field (a blank value is listed as `(blank)`). |
 | `LAYERn_COUNT_SUM` | One or more number fields, separated by commas: their totals for the layer and, with `COUNT_GROUP`, for each value. A value that is not a number is left out of the totals. |
 
-- Hold the left button down and drag the box; the list appears in the **Count in Box** window,
+- Hold the left button down and drag the box; the list appears in the **Counts within a box** window,
   starting with the box's area. **Copy** puts the list on the clipboard.
 - A feature counts when any part of it is inside the box: a point inside it, a line that enters
   it, or a polygon that overlaps it (also a box drawn wholly inside a parcel).
 - Only the layers drawn on the map are counted: a layer turned off in the legend, or outside its
   zoom limits, is skipped. A layer without these settings gets a plain count.
-- Each new box replaces the last one. Esc, Cancel or another tool ends Count in Box.
+- Each new box replaces the last one. Esc, Cancel or another tool ends Counts within a box.
 - The field values are read from the .DBF file once, the first time a layer is counted.
 
 ### Drive-Time Area

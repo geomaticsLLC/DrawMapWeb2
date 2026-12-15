@@ -62,9 +62,9 @@
 //                          replaced by its value, e.g. {RD1} & {RD2} gives "MAIN ST & ELM ST"; it takes
 //                          the place of _FIELD_NAMES and _COMMA.  No MapTip if every field is empty.
 //                          default) a space.  The MAPTIP_ settings need LAYERn_MAPTIP.
-//   LAYERn_COUNT_GROUP     Tools > Show > Count in Box lists the layer's features in the box by this
+//   LAYERn_COUNT_GROUP     Tools > Show > Counts within a box lists the layer's features in the box by this
 //                          DBF field (one field, e.g. ZONE), with a count for each value.
-//   LAYERn_COUNT_SUM       Count in Box totals these number fields (e.g. ACRES), for the layer and per
+//   LAYERn_COUNT_SUM       Counts within a box totals these number fields (e.g. ACRES), for the layer and per
 //                          COUNT_GROUP value.  Without either, the layer gets a plain count.
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
 //   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
@@ -394,7 +394,7 @@ function readLayer(n, value, errors) {
       else layer.mapTipFormat = tf;
     }
   }
-  // LAYERn_COUNT_GROUP (one field) and _COUNT_SUM (number fields): Tools > Show > Count in Box
+  // LAYERn_COUNT_GROUP (one field) and _COUNT_SUM (number fields): Tools > Show > Counts within a box
   // lists the features in the box by that field, with totals (checked against the DBF when counted).
   const cg = fieldList('_COUNT_GROUP');
   if (cg.length > 1) errors.push(`${key}_COUNT_GROUP must be one DBF field name (found "${value(`${key}_COUNT_GROUP`)}").`);

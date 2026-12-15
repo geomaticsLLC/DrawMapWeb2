@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=87';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=87';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=88';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=88';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -128,7 +128,7 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 // load
 async function load(m) {
   mapTipTexts.clear();                  // MapTip texts of the folder opened before.
-  countValueCache.clear();              // Count in Box values of the folder opened before.
+  countValueCache.clear();              // Counts within a box values of the folder opened before.
   const t0 = performance.now();
   const box = m.searchBox || WHOLE_WORLD;
   const whole = !m.searchBox;
@@ -1678,7 +1678,7 @@ async function idTest(m) {
 }
 
 // ======================================================================================
-// countBox (Tools > Show > Count in Box, as DrawMapPC2's MainForm.Count.vb): the features of
+// countBox (Tools > Show > Counts within a box, as DrawMapPC2's MainForm.Count.vb): the features of
 // each layer in m.layers that have any part inside m.box (lon/lat), with the totals of the
 // layer's COUNT_SUM fields, for the layer and for each value of its COUNT_GROUP field.  The
 // field values are read from the .DBF file once (all records, in large pieces) and kept.
