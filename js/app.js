@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=88';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=88';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=88';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=88';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=89';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=89';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=89';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=89';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -22,10 +22,10 @@ const OVERSCAN = 0.5;
 const SCALEBAR_MAX_MM = 40;
 const NORTH_ARROW_MM = 14;
 const FEET_PER_MILE = 5280;
-const MEASURE_PROMPT = 'Left-click successive points to measure distance.  Right-click finishes the line; Esc, Cancel or another tool ends Distance.';
-const MEASURE_DONE_PROMPT = 'Distance: left-click to start a new line.  Esc, Cancel or another tool ends Distance.';
-const AREA_PROMPT = 'Left-click the corners of the area.  Right-click finishes the area; Esc, Cancel or another tool ends Area by polygon.';
-const AREA_DONE_PROMPT = 'Area by polygon: left-click to start a new area.  Esc, Cancel or another tool ends Area by polygon.';
+const MEASURE_PROMPT = 'Left-click successive points to measure distance.  Backspace takes back the last point; right-click finishes the line; Esc, Cancel or another tool ends Distance.';
+const MEASURE_DONE_PROMPT = 'Distance: left-click to start a new line; Backspace takes back the last point.  Esc, Cancel or another tool ends Distance.';
+const AREA_PROMPT = 'Left-click the corners of the area.  Backspace takes back the last corner; right-click finishes the area; Esc, Cancel or another tool ends Area by polygon.';
+const AREA_DONE_PROMPT = 'Area by polygon: left-click to start a new area; Backspace takes back the last corner.  Esc, Cancel or another tool ends Area by polygon.';
 const ZOOM_PROMPT_1 = 'Window: left-click one corner of the window.  Esc or another tool ends Window.';
 const ZOOM_PROMPT_2 = 'Window: right-click the opposite corner.  Esc or another tool ends Window.';
 const DRAG_PROMPT = 'Drag: hold the left mouse button down and move the mouse to move the map.  Esc or another tool ends Drag.';
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=88', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=89', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1481,8 +1481,9 @@ function setMeasureMode(on) {
   showPrompt(on ? (measureArea ? AREA_PROMPT : MEASURE_PROMPT) : '');
   if (on) {
     openShowWin('measure', measureArea ? 'Area by polygon' : 'Distance', measureArea
-      ? 'Left-click the corners; right-click finishes the area (it stays on the map).  Cancel or Esc ends Area by polygon.'
-      : 'Left-click points; right-click finishes the line (it stays on the map).  Cancel or Esc ends Distance.');
+      ? 'Left-click the corners; right-click finishes the area (it stays on the map).  Undo (or Backspace) takes back the last corner.  Cancel or Esc ends Area by polygon.'
+      : 'Left-click points; the total is on each segment\'s line.  Right-click finishes the line (it stays on the map).  Undo (or Backspace) takes back the last point.  Cancel or Esc ends Distance.',
+      { label: measureArea ? 'Undo last corner' : 'Undo last point', onclick: () => { undoMeasurePoint(); canvas.focus(); } });
   } else {
     closeShowWin('measure');
   }
@@ -1737,16 +1738,55 @@ function addMeasurePoint(p) {
     measureTotalFeet = 0;
     measureCurrentText = `${measureArea ? 'Area' : 'Line'} ${measureCount}:`;
   }
-  const pt = screenToLatLon(p);
-  measurePoints.push(pt);
+  measurePoints.push(screenToLatLon(p));
+  setMeasureCurrentText();
+  showMeasureText();
+  updateMeasureLive();
+  invalidate();
+}
+
+/**
+ * The window text and running total of the line (area) being clicked, from its points: for
+ * Distance a line per segment with its bearing, length and the total so far.
+ */
+function setMeasureCurrentText() {
+  measureTotalFeet = 0;
   if (measureArea) {
     measureCurrentText = `Area ${measureCount}:  ` + (measurePoints.length >= 3 ? areaLine(measurePoints) : '(at least 3 corners)');
-  } else if (measurePoints.length >= 2) {
-    const a = measurePoints[measurePoints.length - 2];
-    const feet = geodeticDistance(a.lat, a.lon, pt.lat, pt.lon) / 0.3048;
+    return;
+  }
+  measureCurrentText = `Line ${measureCount}:`;
+  for (let i = 1; i < measurePoints.length; i++) {
+    const a = measurePoints[i - 1], b = measurePoints[i];
+    const feet = geodeticDistance(a.lat, a.lon, b.lat, b.lon) / 0.3048;
     measureTotalFeet += feet;
-    const bearing = quadrantBearing(geodeticAzimuth(a.lat, a.lon, pt.lat, pt.lon));
-    measureCurrentText += `\n  Segment ${measurePoints.length - 1}, ${bearing}, ${feetAndMiles(feet)}    Total:  ${feetAndMiles(measureTotalFeet)}`;
+    const bearing = quadrantBearing(geodeticAzimuth(a.lat, a.lon, b.lat, b.lon));
+    measureCurrentText += `\n  Segment ${i}, ${bearing}, ${feetAndMiles(feet)}    Total:  ${feetAndMiles(measureTotalFeet)}`;
+  }
+}
+
+/**
+ * Undo (the window's button) or Backspace in Distance or Area: take back the last point (corner).
+ * After a right-click it opens the last finished line (area) again and takes back its last point,
+ * so each Undo goes one click further back.  Taking back a line's only point removes the line.
+ */
+function undoMeasurePoint() {
+  if (!measureMode) return;
+  if (measurePoints.length === 0) {
+    if (measureDone.length === 0) return;           // Nothing to take back.
+    measurePoints = measureDone.pop().points;       // Its number is still measureCount.
+    measureFinished = false;
+    showPrompt(measureArea ? AREA_PROMPT : MEASURE_PROMPT);
+  }
+  measurePoints.pop();
+  if (measurePoints.length === 0) {                 // The line is gone: its number is used again.
+    measureCount--;
+    measureCurrentText = '';
+    measureTotalFeet = 0;
+    measureFinished = measureDone.length > 0;
+    showPrompt(measureFinished ? (measureArea ? AREA_DONE_PROMPT : MEASURE_DONE_PROMPT) : (measureArea ? AREA_PROMPT : MEASURE_PROMPT));
+  } else {
+    setMeasureCurrentText();
   }
   showMeasureText();
   updateMeasureLive();
@@ -1788,7 +1828,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=88', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=89', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2731,7 +2771,8 @@ document.addEventListener('keydown', (e) => {
 const SHORTCUT_HELP = [
   ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
   ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
-  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
+  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Backspace', 'Distance, Area by polygon: take back the last point'],
+  ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
 ];
 
 // Tools > Shortcuts... (or the ? key): the keys in a panel that stays open while the map is used.
@@ -2803,6 +2844,7 @@ document.addEventListener('keydown', (e) => {
       }
       break;
     case '?': if (!ui.toolsMenu.hidden) closeToolsMenu(); toggleShortcutsPanel(); done = true; break;
+    case 'Backspace': if (measureMode) { undoMeasurePoint(); done = true; } break;
   }
   if (done) e.preventDefault();
 });
@@ -3932,7 +3974,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=88');
+    const m = await import('./testhooks.js?v=89');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
