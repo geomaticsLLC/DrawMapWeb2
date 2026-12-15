@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue } from './config.js?v=84';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=84';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=85';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=85';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -1179,6 +1179,10 @@ async function mapTipText(k, rec, tip) {
   const start = hd.headerLength + (rec - 1) * hd.recordLength;
   const bytes = new Uint8Array(await src.read(start, start + hd.recordLength));
   if (bytes[0] === 0x2a) return '';                          // Marked deleted.
+  const fieldValue = (f) => hd.decoder.decode(bytes.subarray(f.offset, f.offset + f.length)).replace(/\0/g, '').trim();
+  if (tip.format) {                                          // MAPTIP_FORMAT: its own wording ("{RD1} & {RD2}").
+    return applyFormat(tip.format, (name) => { const x = fields.find((y) => y.name.toUpperCase() === name.toUpperCase()); return x ? fieldValue(x.f) : ''; });
+  }
   const parts = [];
   for (const { name, f } of fields) {
     const value = hd.decoder.decode(bytes.subarray(f.offset, f.offset + f.length)).replace(/\0/g, '').trim();

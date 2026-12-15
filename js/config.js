@@ -58,7 +58,14 @@
 //   LAYERn_MAPTIP_OPACITY  The box's opacity in percent, 0 to 100 (default 78, the LEGEND box's).
 //   LAYERn_MAPTIP_FIELD_NAMES  T (the default): "RD1: MAIN ST"; F: the value only, "MAIN ST".
 //   LAYERn_MAPTIP_COMMA    The fields side by side on one line: T puts ", " between them, F (the
+//   LAYERn_MAPTIP_FORMAT   The MapTip's own wording: each {FIELD} (one of the MAPTIP fields) is
+//                          replaced by its value, e.g. {RD1} & {RD2} gives "MAIN ST & ELM ST"; it takes
+//                          the place of _FIELD_NAMES and _COMMA.  No MapTip if every field is empty.
 //                          default) a space.  The MAPTIP_ settings need LAYERn_MAPTIP.
+//   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
+//   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
+//                          e.g. 2000 for parcels.  Outside its scales a layer is not drawn, labelled,
+//                          identified or MapTipped, and its legend name is gray.  As DrawMapPC2.
 //   MAP_BACKGROUND_COLOR   Map background color, written the same way.  Default WHITE.
 //   LOWER_LEFT_LAT_LON     One corner of the extract box: Lat,Lon in decimal degrees.
 //   UPPER_RIGHT_LAT_LON    The opposite corner.  If both are left out, the whole Shape files
@@ -84,7 +91,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -190,6 +197,25 @@ export function parseConfig(text) {
  * full name whatever it is called), then one suffix per row.  Values may be in double quotes.
  * Returns {list: [{suffix, full}] in file order (upper case), error: ''}.
  */
+/** Whether layer lc is drawn at a map scale of feetPerInch (LAYERn_MIN_SCALE and _MAX_SCALE). */
+export function inScaleRange(lc, feetPerInch) {
+  if (lc.maxScale > 0 && feetPerInch > lc.maxScale) return false;
+  if (lc.minScale > 0 && feetPerInch < lc.minScale) return false;
+  return true;
+}
+
+/** The field names in a MAPTIP_FORMAT, in order ("{RD1} & {RD2}": RD1, RD2). */
+export function formatFields(format) {
+  return [...format.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1].trim());
+}
+
+/** MAPTIP_FORMAT text: each {FIELD} replaced by value(name), runs of spaces made one, trimmed; '' when every field is empty. */
+export function applyFormat(format, value) {
+  let any = false;
+  const t = format.replace(/\{([^{}]+)\}/g, (_, f) => { const v = String(value(f.trim()) ?? '').trim(); if (v) any = true; return v; });
+  return any ? t.replace(/\s+/g, ' ').trim() : '';
+}
+
 export function parseSuffixCsv(text) {
   const rows = text.split(/\r\n|\r|\n/).filter((l) => l.trim().length > 0).map(splitCsvLine);
   if (rows.length === 0) return { list: [], error: 'the file is empty.' };
@@ -351,6 +377,34 @@ function readLayer(n, value, errors) {
   };
   layer.mapTipFieldNames = trueFalse('_MAPTIP_FIELD_NAMES', tn, true);
   layer.mapTipComma = trueFalse('_MAPTIP_COMMA', tm, false);
+  // LAYERn_MAPTIP_FORMAT: each {FIELD} (one of the MAPTIP fields) replaced by its value.
+  layer.mapTipFormat = '';
+  const tf = value(`${key}_MAPTIP_FORMAT`);
+  if (tf) {
+    const names = formatFields(tf);
+    if (!layer.mapTipFields.length) errors.push(`${key}_MAPTIP_FORMAT needs ${key}_MAPTIP.`);
+    else if (!names.length) errors.push(`${key}_MAPTIP_FORMAT must name at least one field in braces, for example {RD1} & {RD2} (found "${tf}").`);
+    else {
+      const missing = names.filter((f) => !layer.mapTipFields.some((m) => m.toUpperCase() === f.toUpperCase()));
+      if (missing.length) errors.push(`${key}_MAPTIP_FORMAT names ${missing.join(', ')}, which is not in ${key}_MAPTIP.`);
+      else layer.mapTipFormat = tf;
+    }
+  }
+  // LAYERn_MIN_SCALE and _MAX_SCALE: drawn only between these map scales (feet to the inch; 0 = no limit).
+  const scaleLimit = (k) => {
+    const t = value(`${key}${k}`);
+    if (!t) return 0;
+    const ft = Number(t);
+    if (Number.isFinite(ft) && ft > 0) return ft;
+    errors.push(`${key}${k} must be a number of feet to the inch greater than 0 (found "${t}").`);
+    return 0;
+  };
+  layer.minScale = scaleLimit('_MIN_SCALE');
+  layer.maxScale = scaleLimit('_MAX_SCALE');
+  if (layer.minScale > 0 && layer.maxScale > 0 && layer.minScale >= layer.maxScale) {
+    errors.push(`${key}_MIN_SCALE must be less than ${key}_MAX_SCALE.`);
+    layer.minScale = 0; layer.maxScale = 0;
+  }
   if (layer.shapePath.length === 0) {
     errors.push(`${key} is missing.`);
   } else if (!/\.shp$/i.test(layer.shapePath)) {

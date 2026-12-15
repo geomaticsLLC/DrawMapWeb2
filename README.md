@@ -56,6 +56,12 @@ the same tools as the Windows DrawMap:
 - the version number, small and gray, at the upper right of the legend (for example `v84`): it is
   the `?v=N` the page was loaded with, so it shows which release this browser is running
   (the Windows DrawMap shows the date it was built there instead, for example `2026-12-15`)
+- a small arrow beside LEGEND: a click on the legend's title row folds the legend away to that row,
+  and a second click opens it again (key L); remembered in this browser (in Windows: in
+  `DrawMap_Legend.txt` in `WORKING_FOLDER`)
+- a notice when a new version is published: the page checks the site when it opens, every 30
+  minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
+  **A new version of DrawMap (vN) is ready** with **Reload** (load it now) and **Later**
 - the map view is remembered: the next visit opens on the area shown when the page was closed
   (Full Extent shows the whole map)
 
@@ -70,6 +76,29 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
 button also ends it.
+
+### Keyboard shortcuts
+
+Windows and web (each key does what its button does, and nothing while that button is grayed
+out; keys are ignored while you type in a box, or with Ctrl or Alt held down). The tooltips
+show the key too.
+
+| Key | Does |
+|---|---|
+| `F` | Full Extent |
+| `+` or `=` | Zoom In |
+| `-` | Zoom Out |
+| Arrow keys | Pan left, right, up, down |
+| `P` / `N` | &lt;Prev / Next&gt; |
+| `W` | Window |
+| `D` | Drag |
+| `I` | ID |
+| `T` | MapTips: all on, or all off when any is on |
+| `L` | Hide or show the legend |
+| `B` | Bookmarks… |
+| `M` | Markups… |
+| `Esc` | End the tool in use |
+| `?` | The list of keys |
 
 ## Privacy
 
@@ -221,8 +250,9 @@ LAYER2_MAPTIP_COMMA=F
 | `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
 | `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
 | `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
+| `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. |
 
-The last four need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
+The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 
 - The box shows for the nearest feature within 10 feet on the ground and goes away when the
   mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
@@ -234,6 +264,25 @@ The last four need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 - The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
   (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local
   storage, one set per data folder.
+
+### Zoom limits (MIN_SCALE, MAX_SCALE)
+
+A layer can be drawn only at some map scales (Windows and web, and the phone version), for
+example parcels only when zoomed in:
+
+```
+LAYER4_MAX_SCALE=2000
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_MAX_SCALE` | Drawn only when the map shows this many feet to the inch on the screen or less (zoomed in at least that far). |
+| `LAYERn_MIN_SCALE` | Drawn only at this many feet to the inch or more (zoomed out at least that far). |
+
+Feet to the inch are measured the same way as for `LABEL_SCALE`. Outside its scales a layer is
+not drawn or labelled, and ID, MapTips and Street View skip it; its check box stays as it is and
+its name in the legend turns gray. Find still finds its features. Each value must be a number
+greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
 ### Drive-Time Area
 

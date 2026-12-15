@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix } from './config.js?v=84';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=84';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=84';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=84';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=85';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=85';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=85';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=85';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -51,7 +51,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=84', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=85', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -148,6 +148,8 @@ let lastViewKey = '';
 let lastViewSaved = '', lastViewTimer = 0;
 let layerVisible = [];                // One per layer, LAYER1 first.
 let legendRows = [];                  // Legend rows on the canvas {x, y, w, h}, LAYER1 first (for clicks).
+let legendFolded = (() => { try { return localStorage.getItem('drawmap.legendFolded') === '1'; } catch { return false; } })();   // Hide the legend: only its title row shows.
+let legendTitleRect = null;            // The legend's title row {x, y, w, h}: a click folds or opens the legend.
 let legendClick = false;              // The mouse button went down on the legend.
 let highlight = null, highlightTimer = 0;
 let dragging = false, dragStart = { x: 0, y: 0 }, dragOffset = { x: 0, y: 0 }, dragMoved = false, lastDragMoved = false;
@@ -455,7 +457,7 @@ function dotPixels(k) {
 }
 
 function symbolsForWorker() {
-  return cfg.layers.map((lc, k) => ({ sizePx: dotPixels(k), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerVisible(k),
+  return cfg.layers.map((lc, k) => ({ sizePx: dotPixels(k), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr } : null }));
 }
 
@@ -1190,9 +1192,37 @@ function drawNorthArrow(R) {
  * layers a line, polygon layers an outlined square.  A layer with COLOR_FIELD has its name and field, then
  * a row for each range or value.  Returns the legend's right edge (0 if none).
  */
+/** The legend's fold arrow: pointing down while the legend is open, right while it is folded. */
+function drawFoldArrow(x, cy, w, folded) {
+  ctx.save();
+  ctx.fillStyle = '#555';
+  ctx.beginPath();
+  if (folded) { ctx.moveTo(x + w * 0.2, cy - w / 2); ctx.lineTo(x + w, cy); ctx.lineTo(x + w * 0.2, cy + w / 2); }
+  else { ctx.moveTo(x, cy - w * 0.35); ctx.lineTo(x + w, cy - w * 0.35); ctx.lineTo(x + w / 2, cy + w * 0.45); }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Whether canvas position p is on the legend's title row. */
+function onLegendTitle(p) {
+  const r = legendTitleRect;
+  return !!r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+}
+
+/** Fold the legend away to its title row, or open it again; remembered in this browser. */
+function setLegendFolded(folded) {
+  legendFolded = folded;
+  try { localStorage.setItem('drawmap.legendFolded', folded ? '1' : '0'); } catch { /* Not saved: it still works now. */ }
+  hideMapTip();
+  setStatus(folded ? 'Legend folded: the arrow beside LEGEND opens it again.' : 'Legend open.');
+  invalidate();
+}
+
 const LEGEND_TITLE = 'LEGEND';
 function drawLegend(R) {
   legendRows = [];
+  legendTitleRect = null;
   legendTipRects = cfg ? cfg.layers.map(() => null) : [];
   if (!cfg || !data) return 0;
   const pxPerMm = 96 * dpr / 25.4;
@@ -1230,8 +1260,11 @@ function drawLegend(R) {
   ctx.font = uiFont(0.8);
   const verText = 'v' + APP_VERSION, verW = ctx.measureText(verText).width;   // The release number, small, at the upper right.
   ctx.font = uiFont();
-  const boxW = Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleW + 2 * (gap + verW + pad));
-  const boxH = pad + titleH + rows.reduce((s, r) => s + r.h, 0) + pad;
+  const arrowW = Math.round(textH * 0.5), sideW = Math.max(verW, arrowW);   // The fold arrow at the upper left, the version at the upper right.
+  const titleBoxW = titleW + 2 * (gap + sideW + pad);
+  const shown = legendFolded ? [] : rows;   // Folded: the title row only.
+  const boxW = legendFolded ? titleBoxW : Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleBoxW);
+  const boxH = pad + titleH + shown.reduce((s, r) => s + r.h, 0) + pad;
   const x0 = Math.round(R.left + margin), y0 = Math.round(R.bottom - margin - boxH);
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
   ctx.fillRect(x0, y0, boxW, boxH);
@@ -1244,10 +1277,12 @@ function drawLegend(R) {
   ctx.font = uiFont(0.8);
   ctx.fillStyle = '#777';
   ctx.fillText(verText, x0 + boxW - pad - verW, y0 + pad + titleH / 2);
+  legendTitleRect = { x: x0, y: y0, w: boxW, h: pad + titleH };
+  drawFoldArrow(x0 + pad, y0 + pad + titleH / 2, arrowW, legendFolded);
   ctx.fillStyle = '#000';
   ctx.font = uiFont();
   let y = y0 + pad + titleH;
-  rows.forEach((r) => {
+  shown.forEach((r) => {
     const cx = x0 + sx + sampleW / 2, cy = y + r.h / 2;
     const visible = isLayerVisible(r.k);
     if (r.first) {
@@ -1283,7 +1318,7 @@ function drawLegend(R) {
     } else {
       drawSymbol(ctx, r.symbol, cx, cy, Math.min(r.size, 3 * textH));
     }
-    ctx.fillStyle = visible ? '#000' : '#808080';
+    ctx.fillStyle = visible && isLayerInScale(r.k) ? '#000' : '#808080';   // Gray: off, or outside its scales.
     ctx.fillText(r.label, x0 + sx + sampleW + gap, cy);
     y += r.h;
   });
@@ -1654,7 +1689,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=84', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=85', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2214,7 +2249,7 @@ async function identify(p) {
   const halves = cfg.layers.map((_, k) => dotPixels(k) / 2);
   const mpp = metersPerPixel();
   const preferPx = mpp > 0 ? ID_PREFER_POINT_FEET * 0.3048 / mpp : 0;
-  const sel = (await request('nearest', { view: v, x: p.x, y: p.y, halves, preferPx, hidden: cfg.layers.map((_, k) => !isLayerVisible(k)) })).result;
+  const sel = (await request('nearest', { view: v, x: p.x, y: p.y, halves, preferPx, hidden: cfg.layers.map((_, k) => !isLayerDrawn(k)) })).result;
   if (!sel) {
     showMessage('ID', 'There is no map feature in the map area.');
     return;
@@ -2410,6 +2445,11 @@ canvas.addEventListener('pointerdown', (e) => {
   legendClick = false;
   hideMapTip();
   if (e.button === 0 && data) {
+    if (onLegendTitle(eventPos(e))) {             // The legend's title row: fold or open the legend.
+      legendClick = true;
+      setLegendFolded(!legendFolded);
+      return;
+    }
     const tipRow = legendTipAt(eventPos(e));      // The MapTip bubble in a legend row: that layer's MapTips on or off.
     if (tipRow >= 0) {
       legendClick = true;
@@ -2454,13 +2494,13 @@ canvas.addEventListener('pointermove', (e) => {
   if (!data || mapScale <= 0) return;
   const sp = eventPos(e), p = toFrame(sp);
   const tipRow = dragging || rotating ? -1 : legendTipAt(sp);
-  canvas.classList.toggle('legendRow', !dragging && !rotating && (tipRow >= 0 || legendRowAt(sp) >= 0 || onNorthArrow(sp)));
+  canvas.classList.toggle('legendRow', !dragging && !rotating && (tipRow >= 0 || legendRowAt(sp) >= 0 || onLegendTitle(sp) || onNorthArrow(sp)));
   if (tipRow !== legendTipHover) {                  // What a click on the legend bubble does.
     legendTipHover = tipRow;
     canvas.title = tipRow < 0 ? '' : `MapTips ${isMapTipOn(tipRow) ? 'on' : 'off'}: click to turn them ${isMapTipOn(tipRow) ? 'off' : 'on'}`;
   }
   if (e.pointerType === 'mouse' && !dragging && !rotating) {   // MapTips: none on a phone or tablet (no mouse).
-    if (tipRow >= 0 || legendRowAt(sp) >= 0) hideMapTip();
+    if (tipRow >= 0 || legendRowAt(sp) >= 0 || onLegendTitle(sp)) hideMapTip();
     else updateMapTip(p);
   }
   if (rotating) {
@@ -2578,6 +2618,64 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+// ---- Keyboard shortcuts (as DrawMapPC2's MainForm.Keys.vb) ----
+// Each key does what its button does (nothing while that button is grayed out).  Not taken
+// while typing in a box, with Ctrl, Alt or Cmd held, or while a box (dialog) is open.
+const SHORTCUT_HELP = [
+  ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
+  ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
+  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'This list'],
+].map(([k, t]) => `${k.padEnd(8)} ${t}`).join('\n');
+
+function pressButton(b) {
+  if (!b || b.disabled) return false;
+  b.click();
+  return true;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || !data) return;
+  if (document.querySelector('dialog[open]')) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  let done = false;
+  switch (e.key) {
+    case 'f': case 'F': done = pressButton(ui.full); break;
+    case '+': case '=': done = pressButton(ui.zoomIn); break;
+    case '-': case '_': done = pressButton(ui.zoomOut); break;
+    case 'ArrowLeft': done = pressButton(ui.pans[0]); break;
+    case 'ArrowRight': done = pressButton(ui.pans[1]); break;
+    case 'ArrowUp': done = pressButton(ui.pans[2]); break;
+    case 'ArrowDown': done = pressButton(ui.pans[3]); break;
+    case 'p': case 'P': done = pressButton(ui.prev); break;
+    case 'n': case 'N': done = pressButton(ui.next); break;
+    case 'w': case 'W': done = pressButton(ui.zoomWindow); break;
+    case 'd': case 'D': done = pressButton(ui.drag); break;
+    case 'i': case 'I': done = pressButton(ui.id); break;
+    case 'b': case 'B': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.bookmarks); break;
+    case 'm': case 'M': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.markups); break;
+    case 'l': case 'L': setLegendFolded(!legendFolded); done = true; break;
+    case 't': case 'T':
+      if (cfg.layers.some((_, k) => hasMapTip(k))) {
+        setAllMapTips(!cfg.layers.some((_, k) => isMapTipOn(k)));
+        done = true;
+      }
+      break;
+    case '?': showMessage('Keyboard shortcuts', SHORTCUT_HELP); done = true; break;
+  }
+  if (done) e.preventDefault();
+});
+
+/** The shortcut keys in the buttons' tooltips. */
+function addKeyTips() {
+  const add = (b, key) => { if (b && !b.title.includes('(key ')) b.title += ` (key ${key})`; };
+  add(ui.full, 'F'); add(ui.zoomIn, '+'); add(ui.zoomOut, '-');
+  ['Left arrow', 'Right arrow', 'Up arrow', 'Down arrow'].forEach((k, i) => add(ui.pans[i], k));
+  add(ui.prev, 'P'); add(ui.next, 'N'); add(ui.zoomWindow, 'W'); add(ui.drag, 'D');
+  add(ui.id, 'I'); add(ui.bookmarks, 'B'); add(ui.markups, 'M');
+}
+addKeyTips();
+
 // ---- Buttons ----
 ui.full.onclick = showFullExtent;
 ui.zoomIn.onclick = () => setZoom(zoomFactor * 2);
@@ -2694,6 +2792,21 @@ function saveLayerVisibility() {
 
 function isLayerVisible(k) {
   return k >= layerVisible.length || layerVisible[k];
+}
+
+/** Ground feet shown by one inch of screen at the current scale (as feetPerInch in worker.js). */
+function currentFeetPerInch() {
+  return mapScale > 0 ? (111320 / mapScale / 0.3048) * 96 * dpr : Infinity;
+}
+
+/** Whether layer k is within its LAYERn_MIN_SCALE and _MAX_SCALE at the current scale. */
+function isLayerInScale(k) {
+  return !cfg || k >= cfg.layers.length || inScaleRange(cfg.layers[k], currentFeetPerInch());
+}
+
+/** Whether layer k is drawn now: checked in the legend and within its scales (also for ID and MapTips). */
+function isLayerDrawn(k) {
+  return isLayerVisible(k) && isLayerInScale(k);
 }
 
 /** The layer whose legend row is at canvas position p, or -1. */
@@ -2846,8 +2959,8 @@ function mapTipViewKey() { return `${offsetX},${offsetY},${mapScale},${rotation}
 /** The mouse is at map-frame position p: ask the worker for the MapTip there (one request at a time). */
 function updateMapTip(p) {
   if (!data || !cfg || mapScale <= 0) return;
-  const tips = cfg.layers.map((lc, k) => isMapTipOn(k) && isLayerVisible(k)
-    ? { fields: lc.mapTipFields, fieldNames: lc.mapTipFieldNames, comma: lc.mapTipComma } : null);
+  const tips = cfg.layers.map((lc, k) => isMapTipOn(k) && isLayerDrawn(k)
+    ? { fields: lc.mapTipFields, fieldNames: lc.mapTipFieldNames, comma: lc.mapTipComma, format: lc.mapTipFormat } : null);
   if (!tips.some((t) => t)) { hideMapTip(); return; }
   if (mapTipBusy) { mapTipNext = p; return; }
   mapTipBusy = true;
@@ -3595,7 +3708,7 @@ async function streetViewClick(p) {
   const v = currentView(0, { x: 0, y: 0 });
   const streets = new Set(streetLayers());
   const halves = cfg.layers.map((_, k) => dotPixels(k) / 2);
-  const hidden = cfg.layers.map((_, k) => !streets.has(k) || !isLayerVisible(k));
+  const hidden = cfg.layers.map((_, k) => !streets.has(k) || !isLayerDrawn(k));
   streetViewBusy = true;
   let sel;
   try {
@@ -3672,7 +3785,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=84');
+    const m = await import('./testhooks.js?v=85');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
@@ -3710,3 +3823,46 @@ function setView(z, lon, lat) {
 }
 
 start();
+
+// ---- New version notice ----
+// The page asks the site for index.html now and then (on load, every 30 minutes and when the
+// page is shown again).  If it loads a newer app.js?v=N than this one, a bar at the top says so,
+// with a Reload button.  Nothing is shown when this copy's version is unknown (no ?v=).
+const VERSION_CHECK_MS = 30 * 60 * 1000;
+let versionNoticeShown = false;
+
+async function checkForNewVersion() {
+  const mine = Number(APP_VERSION);
+  if (versionNoticeShown || !Number.isFinite(mine) || !navigator.onLine) return;
+  try {
+    const r = await fetch(new URL('index.html', location.href), { cache: 'no-store' });
+    if (!r.ok) return;
+    const m = /js\/app\.js\?v=(\d+)/.exec(await r.text());
+    if (m && Number(m[1]) > mine) showVersionNotice(m[1]);
+  } catch { /* Offline or blocked: try again later. */ }
+}
+
+function showVersionNotice(v) {
+  versionNoticeShown = true;
+  const bar = document.createElement('div');
+  bar.id = 'versionNotice';
+  bar.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.textContent = `A new version of DrawMap (v${v}) is ready.`;
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = 'Reload';
+  reload.title = 'Load the new version now (the map view is kept)';
+  reload.onclick = () => { saveLastView(); location.reload(); };
+  const later = document.createElement('button');
+  later.type = 'button';
+  later.textContent = 'Later';
+  later.title = 'Hide this; the new version loads the next time DrawMap is opened';
+  later.onclick = () => bar.remove();
+  bar.append(text, reload, later);
+  document.body.append(bar);
+}
+
+setTimeout(checkForNewVersion, 5000);
+setInterval(checkForNewVersion, VERSION_CHECK_MS);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForNewVersion(); });
