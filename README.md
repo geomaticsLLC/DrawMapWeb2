@@ -200,7 +200,7 @@ run `tools\make-manifest.ps1`): the web version then downloads it instead of the
 ### MapTips (MAPTIP)
 
 A layer can show a small box with some of its fields when the mouse rests on one of its
-features (Windows and web; not the phone version, which has no mouse):
+features (Windows and web; the phone version, which has no mouse, shows it when a feature is tapped):
 
 ```
 LAYER2_MAPTIP=STREETNAME,SUFFIX
