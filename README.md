@@ -85,7 +85,8 @@ out; keys are ignored while you type in a box, or with Ctrl or Alt held down). T
 show the key too.
 
 **Tools ▾ → Shortcuts…** (the first entry), or the `?` key, opens this list in a small window that
-stays open while you use the map, so the keys keep working. Move it by its title bar; it opens
+stays open while you use the map: opening it does not end the tool that is on, and the keys keep
+working while it is open. Move it by its title bar; it opens
 again where you left it, also the next time (Windows: `DrawMap_Shortcuts.txt` in `WORKING_FOLDER`;
 web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 
