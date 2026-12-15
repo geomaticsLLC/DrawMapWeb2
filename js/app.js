@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=89';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=89';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=89';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=89';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=90';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=90';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=90';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=90';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=89', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=90', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1828,7 +1828,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=89', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=90', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2771,8 +2771,7 @@ document.addEventListener('keydown', (e) => {
 const SHORTCUT_HELP = [
   ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
   ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
-  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Backspace', 'Distance, Area by polygon: take back the last point'],
-  ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
+  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
 ];
 
 // Tools > Shortcuts... (or the ? key): the keys in a panel that stays open while the map is used.
@@ -3974,7 +3973,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=89');
+    const m = await import('./testhooks.js?v=90');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
