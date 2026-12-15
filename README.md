@@ -8,7 +8,11 @@ the same tools as the Windows DrawMap:
 
 - Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
 - the pan buttons, mouse-wheel zoom and dragging
-- ID (at the bottom of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop
+- ID (at the top of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop
+- MapTips: rest the mouse on a road or point of a layer with `LAYERn_MAPTIP` and a small box shows
+  the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
+  **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
+  [MapTips](#maptips-maptip) below).
 - Find Street (on the **Tools** menu): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
   is highlighted in yellow until Esc or the next Find.
@@ -55,10 +59,10 @@ the same tools as the Windows DrawMap:
 The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
 **Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
 
-1. Find Street…, Find Intersection…, Find Address…, Find Route
-2. Go to Lat Lon…, Copy Lat Lon, Measure Distance, Measure Area, Drive-Time Area
-3. Launch Google Map, Launch Street View, Manage Bookmarks ▸, Manage Markups…
-4. ID
+1. ID, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`)
+2. Find ▸, Show ▸, Route ▸
+3. Bookmarks…, Markups…
+4. Google ▸ (Map, Street View)
 
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
@@ -192,6 +196,40 @@ The Windows version writes them to a small names file, `<shape name>.labels`, be
 file (about 0.8 MB for the Maine roads, whose .DBF file is 70 MB). It is written again when the
 .DBF file or `LABEL_FIELDS` changes. Copy it to the web data folder with the Shape files (and
 run `tools\make-manifest.ps1`): the web version then downloads it instead of the whole .DBF file. Without it, or if it does not match the .DBF file, the web version reads the .DBF file.
+
+### MapTips (MAPTIP)
+
+A layer can show a small box with some of its fields when the mouse rests on one of its
+features (Windows and web; not the phone version, which has no mouse):
+
+```
+LAYER2_MAPTIP=STREETNAME,SUFFIX
+LAYER2_MAPTIP_COLOR=WHITE
+LAYER2_MAPTIP_OPACITY=78
+LAYER2_MAPTIP_FIELD_NAMES=F
+LAYER2_MAPTIP_COMMA=F
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_MAPTIP` | The fields shown, separated by commas. All on one line in the box. |
+| `LAYERn_MAPTIP_COLOR` | The box color, written like `SYMBOL_COLOR` (default: white, like the legend). |
+| `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
+| `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
+| `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
+
+The last four need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
+
+- The box shows for the nearest feature within 10 feet on the ground and goes away when the
+  mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
+  legend show no MapTips.
+- Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
+  with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
+- **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+  **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
+- The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
+  (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local
+  storage, one set per data folder.
 
 ### Drive-Time Area
 
