@@ -55,6 +55,7 @@ the same tools as the Windows DrawMap:
   choice is remembered in this browser (like the bookmarks) for each data folder
 - the version number, small and gray, at the upper right of the legend (for example `v84`): it is
   the `?v=N` the page was loaded with, so it shows which release this browser is running
+  (the Windows DrawMap shows the date it was built there instead, for example `2026-12-15`)
 - the map view is remembered: the next visit opens on the area shown when the page was closed
   (Full Extent shows the whole map)
 
@@ -110,6 +111,7 @@ Firefox and Safari work too, but they can't remember the folder, so you choose i
 | `LAYERn=` paths | Only the file name is used. The file is looked for in the opened folder and up to 3 levels of subfolders. |
 | `WORKING_FOLDER` and `LAYERn_CREATE_SIDX` | Accepted, but ignored. |
 | `.sidx` spatial index files | Not needed. ID finds the record number directly and reads only that record from the .DBF file. |
+| Version mark at the upper right of the legend | The release number, for example `v84` (the `?v=N` of the page). The Windows version shows the date the program was built, for example `2026-12-15`, which changes with every compile. |
 
 All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
 `DIAMOND`, `CROSS` or `STAR` for points), size and color,
