@@ -127,6 +127,23 @@ its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine s
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
 
+The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
+every layer, after the layer's last line, for example:
+
+```
+'LAYER1_MAPTIP_FORMAT={RD1} & {RD2}
+'LAYER1_MIN_SCALE=
+'LAYER1_MAX_SCALE=
+'LAYER1_COUNT_GROUP=TOWN
+'LAYER1_COUNT_SUM=
+```
+
+A line that starts with an apostrophe is a comment, so the stubs change nothing. To use one, remove
+the apostrophe and fill in the value (a blank value means no setting); see MapTips, Zoom limits and
+Counts within a box below. LAYER1 and LAYER2 have examples from fields the file already names; the
+other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs, and the
+phone site keeps its own copy of this file, which wins there, so change both to change both maps.
+
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
 .prj) and a `DrawMap_LinesAndPoints.txt`, run `tools/make-manifest.ps1` (GitHub Pages can't list
 a folder, so the page reads the `files.json` it writes), and open `?data=<name>`. GitHub refuses
