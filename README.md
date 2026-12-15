@@ -77,6 +77,9 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 4. Bookmarks…, Markups…
 5. Google ▸ (Map, Street View)
 
+**Show ▸** has three groups, separated by lines: Lat-Lon and Distance; Area by polygon, Area within
+time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
+
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
 button also ends it.
