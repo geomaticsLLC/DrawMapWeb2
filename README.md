@@ -324,7 +324,7 @@ LAYER4_COUNT_SUM=ACRES
 
 ### Drive-Time Area
 
-**Tools ▾ → Drive-Time Area** (Windows and web; not the phone version) shows the roads you can drive to from a point in a given time.
+**Tools ▾ → Show ▸ → Area within time limit** and **Area by time rings** (Windows, web and the phone version; on the phone a tap takes the place of the left-click) show the roads you can drive to from a point in a given time.
 
 - Left-click the starting point, then type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). The point is moved to the nearest drivable road.
 - The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
