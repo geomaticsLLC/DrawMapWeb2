@@ -52,6 +52,13 @@
 //                          and repeats of a name close together are left out.
 //   LAYERn_LABEL_SCALE     Labels are shown when the map scale is this many feet to the inch on
 //                          screen or less, that is, zoomed in at least that far (default 200).
+//   LAYERn_MAPTIP          DBF fields shown in a small box above a feature while the mouse is
+//                          within 10 feet of it (not on a phone: it has no mouse).
+//   LAYERn_MAPTIP_COLOR    The box's background color (default WHITE, the LEGEND box's).
+//   LAYERn_MAPTIP_OPACITY  The box's opacity in percent, 0 to 100 (default 78, the LEGEND box's).
+//   LAYERn_MAPTIP_FIELD_NAMES  T (the default): "RD1: MAIN ST"; F: the value only, "MAIN ST".
+//   LAYERn_MAPTIP_COMMA    The fields side by side on one line: T puts ", " between them, F (the
+//                          default) a space.  The MAPTIP_ settings need LAYERn_MAPTIP.
 //   MAP_BACKGROUND_COLOR   Map background color, written the same way.  Default WHITE.
 //   LOWER_LEFT_LAT_LON     One corner of the extract box: Lat,Lon in decimal degrees.
 //   UPPER_RIGHT_LAT_LON    The opposite corner.  If both are left out, the whole Shape files
@@ -69,6 +76,7 @@
 
 export const CONFIG_FILE_NAME = 'DrawMap_LinesAndPoints.cfg';
 const MAX_LAYERS = 50;
+export const LEGEND_ALPHA = 200;   // The LEGEND box: white at this alpha (about 78% opaque), as in the Windows DrawMap.
 export const SYMBOLS = ['DOT', 'SQUARE', 'TRIANGLE', 'DIAMOND', 'CROSS', 'STAR', 'LINE'];
 
 const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FIELD', 'ONEWAY_FORWARD',
@@ -76,7 +84,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -311,6 +319,38 @@ function readLayer(n, value, errors) {
     if (Number.isFinite(ft) && ft > 0) layer.labelScale = ft;
     else errors.push(`${key}_LABEL_SCALE must be a number of feet to the inch greater than 0 (found "${ls}").`);
   }
+  // LAYERn_MAPTIP (fields shown in a box while the mouse is near a feature; checked against the
+  // DBF when a record is read), _MAPTIP_COLOR and _MAPTIP_OPACITY (the box; default the LEGEND
+  // box's white at 78%), _MAPTIP_FIELD_NAMES (T: "RD1: MAIN ST"; F: "MAIN ST") and _MAPTIP_COMMA
+  // (T: ", " between the fields; F: a space).  As in the Windows DrawMap (AppConfig.vb).
+  layer.mapTipFields = fieldList('_MAPTIP');
+  layer.mapTipColor = [255, 255, 255];
+  layer.mapTipAlpha = LEGEND_ALPHA;
+  const tc = value(`${key}_MAPTIP_COLOR`), to = value(`${key}_MAPTIP_OPACITY`);
+  const tn = value(`${key}_MAPTIP_FIELD_NAMES`), tm = value(`${key}_MAPTIP_COMMA`);
+  if ((tc || to || tn || tm) && !value(`${key}_MAPTIP`)) {
+    errors.push(`${key}_MAPTIP_COLOR, _MAPTIP_OPACITY, _MAPTIP_FIELD_NAMES and _MAPTIP_COMMA need ${key}_MAPTIP.`);
+  }
+  if (tc) {
+    const rgb = parseColor(tc);
+    if (rgb) layer.mapTipColor = rgb;
+    else errors.push(`${key}_MAPTIP_COLOR must be a color name, #RRGGBB, or R,G,B (found "${tc}").`);
+  }
+  if (to) {
+    const pct = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(to) ? parseFloat(to) : NaN;
+    if (!(pct >= 0 && pct <= 100)) errors.push(`${key}_MAPTIP_OPACITY must be a percentage from 0 to 100 (found "${to}").`);
+    else layer.mapTipAlpha = Math.round(pct * 2.55);
+  }
+  const trueFalse = (k, text, dflt) => {
+    const u = text.toUpperCase();
+    if (u === '') return dflt;
+    if (u === 'T' || u === 'TRUE') return true;
+    if (u === 'F' || u === 'FALSE') return false;
+    errors.push(`${key}${k} must be T or F (found "${text}").`);
+    return dflt;
+  };
+  layer.mapTipFieldNames = trueFalse('_MAPTIP_FIELD_NAMES', tn, true);
+  layer.mapTipComma = trueFalse('_MAPTIP_COMMA', tm, false);
   if (layer.shapePath.length === 0) {
     errors.push(`${key} is missing.`);
   } else if (!/\.shp$/i.test(layer.shapePath)) {

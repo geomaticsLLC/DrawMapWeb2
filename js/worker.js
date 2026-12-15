@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue } from './config.js?v=82';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=82';
+import { numberOf, normalizeValue } from './config.js?v=83';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=83';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -24,6 +24,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
+    else if (m.type === 'mapTip') await mapTip(m);
     else if (m.type === 'lookupBuild') await lookupBuild(m);
     else if (m.type === 'lookupFind') lookupFind(m);
     else if (m.type === 'lookupFeatures') lookupFeatures(m);
@@ -125,6 +126,7 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 // ======================================================================================
 // load
 async function load(m) {
+  mapTipTexts.clear();                  // MapTip texts of the folder opened before.
   const t0 = performance.now();
   const box = m.searchBox || WHOLE_WORLD;
   const whole = !m.searchBox;
@@ -1130,6 +1132,60 @@ async function record(m) {
     value: hd.decoder.decode(bytes.subarray(f.offset, f.offset + f.length)).replace(/\0/g, '').trim(),
   }));
   self.postMessage({ type: 'recordResult', id: m.id, fields, deleted: bytes[0] === 0x2a, numRecords: hd.numRecords });
+}
+
+// ======================================================================================
+// mapTip (LAYERn_MAPTIP): the feature nearest the mouse, within tolPx of its symbol or line, among
+// the layers in m.tips (MAPTIP layers that are shown and switched on), and its MapTip text: the
+// MAPTIP fields of its DBF record, read when the mouse first comes near it (one record, not the
+// whole .DBF) and kept.  Nearest feature wins; on a tie the lower layer number (as findNearest).
+const mapTipTexts = new Map();   // `${layerIndex}:${record}` -> text, or '' (nothing to show)
+const MAPTIP_CACHE_MAX = 20000;
+
+async function mapTip(m) {
+  const hidden = layers.map((_, k) => !m.tips[k]);
+  const best = findNearest(m.view, m.x, m.y, m.halves, 0, hidden);
+  if (!best || best.distance > m.tolPx) {
+    self.postMessage({ type: 'mapTipResult', id: m.id, result: null });
+    return;
+  }
+  const v = m.view, k = best.layerIndex;
+  const anchor = best.featureIndex !== undefined
+    ? { x: best.spotX, y: best.spotY }
+    : { x: v.ox + best.lon * v.kx, y: v.oy - best.lat * v.ky };
+  const key = `${k}:${best.record}`;
+  let text = mapTipTexts.get(key);
+  if (text === undefined) {
+    text = await mapTipText(k, best.record, m.tips[k]);
+    if (mapTipTexts.size >= MAPTIP_CACHE_MAX) mapTipTexts.clear();
+    mapTipTexts.set(key, text);
+  }
+  self.postMessage({ type: 'mapTipResult', id: m.id, result: text ? { text, layerIndex: k, record: best.record, x: anchor.x, y: anchor.y } : null });
+}
+
+/** The MapTip text of one record: the fields side by side ("RD1: MAIN ST, RD2: ELM ST" or "MAIN ST ELM ST"). */
+async function mapTipText(k, rec, tip) {
+  const L = layers[k];
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const fields = tip.fields.map((name) => {
+    const f = hd.fields.find((x) => x.name.toUpperCase() === name.toUpperCase());
+    if (!f) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}_MAPTIP).`);
+    return { name, f };
+  });
+  if (rec < 1 || rec > hd.numRecords) return '';
+  const start = hd.headerLength + (rec - 1) * hd.recordLength;
+  const bytes = new Uint8Array(await src.read(start, start + hd.recordLength));
+  if (bytes[0] === 0x2a) return '';                          // Marked deleted.
+  const parts = [];
+  for (const { name, f } of fields) {
+    const value = hd.decoder.decode(bytes.subarray(f.offset, f.offset + f.length)).replace(/\0/g, '').trim();
+    if (tip.fieldNames) parts.push(`${name}: ${value}`);
+    else if (value.length > 0) parts.push(value);           // Values only: empty ones are left out.
+  }
+  return parts.join(tip.comma ? ', ' : ' ');
 }
 
 async function readDbfHeader(src, cpgDesc) {
