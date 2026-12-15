@@ -188,6 +188,7 @@ button.big { font: inherit; font-size: 15px; padding: 8px 18px; cursor: pointer;
 #statusText { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 #progress { width: 200px; height: 14px; }
 #coordText { width: 260px; text-align: right; }
+#appVersion { color: #777; }
 
 /* Dialogs */
 dialog {

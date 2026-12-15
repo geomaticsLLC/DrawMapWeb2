@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix } from './config.js?v=83';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=83';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=83';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=83';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix } from './config.js?v=84';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=84';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=84';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=84';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -32,6 +32,9 @@ const DRAG_PROMPT = 'Drag: hold the left mouse button down and move the mouse to
 const ID_PROMPT = 'Click near a symbol (Esc or another tool ends ID)';
 
 const $ = (id) => document.getElementById(id);
+// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown at the right of the status bar.
+const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
+$('appVersion').textContent = 'v' + APP_VERSION;
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -49,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=83', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=84', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1645,7 +1648,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=83', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=84', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3663,7 +3666,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=83');
+    const m = await import('./testhooks.js?v=84');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
