@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=86';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=86';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=87';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=87';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -25,6 +25,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
     else if (m.type === 'mapTip') await mapTip(m);
+    else if (m.type === 'countBox') await countBox(m);
     else if (m.type === 'lookupBuild') await lookupBuild(m);
     else if (m.type === 'lookupFind') lookupFind(m);
     else if (m.type === 'lookupFeatures') lookupFeatures(m);
@@ -127,6 +128,7 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 // load
 async function load(m) {
   mapTipTexts.clear();                  // MapTip texts of the folder opened before.
+  countValueCache.clear();              // Count in Box values of the folder opened before.
   const t0 = performance.now();
   const box = m.searchBox || WHOLE_WORLD;
   const whole = !m.searchBox;
@@ -1673,4 +1675,131 @@ async function idTest(m) {
     });
   }
   self.postMessage({ type: 'idTestResult', id: m.id, results: out });
+}
+
+// ======================================================================================
+// countBox (Tools > Show > Count in Box, as DrawMapPC2's MainForm.Count.vb): the features of
+// each layer in m.layers that have any part inside m.box (lon/lat), with the totals of the
+// layer's COUNT_SUM fields, for the layer and for each value of its COUNT_GROUP field.  The
+// field values are read from the .DBF file once (all records, in large pieces) and kept.
+const countValueCache = new Map();          // `${k}|group|sums` -> {group: string[]|null, sums: Float64Array[]}
+
+async function countBox(m) {
+  const bx = m.box, result = [];
+  for (const q of m.layers) {
+    const L = layers[q.k], recs = [];
+    if (L.isLine) {
+      for (let f = 0; f < L.featRec.length; f++) if (featureInBox(L, f, bx)) recs.push(L.featRec[f]);
+    } else {
+      const xy = L.xy;
+      for (let i = 0; i < L.rec.length; i++) {
+        const x = xy[2 * i], y = xy[2 * i + 1];
+        if (x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat) recs.push(L.rec[i]);
+      }
+    }
+    const r = { k: q.k, count: recs.length, totals: null, groups: null };
+    if (recs.length && (q.group || q.sums.length)) {
+      const cv = await countValues(q.k, q.group, q.sums);
+      r.totals = q.sums.map(() => 0);
+      const groups = cv.group ? new Map() : null;
+      for (const rec of recs) {
+        let g = null;
+        if (groups) {
+          const key = cv.group[rec] || '(blank)';
+          g = groups.get(key);
+          if (!g) groups.set(key, (g = { key, count: 0, sums: q.sums.map(() => 0) }));
+          g.count++;
+        }
+        for (let j = 0; j < q.sums.length; j++) {
+          const v = cv.sums[j][rec];
+          if (!Number.isNaN(v)) { r.totals[j] += v; if (g) g.sums[j] += v; }
+        }
+      }
+      if (groups) r.groups = [...groups.values()];
+    }
+    result.push(r);
+  }
+  self.postMessage({ type: 'countBoxResult', id: m.id, result });
+}
+
+async function countValues(k, group, sums) {
+  const key = `${k}|${group}|${sums.join(',')}`;
+  let cv = countValueCache.get(key);
+  if (cv) return cv;
+  const L = layers[k];
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const field = (name, setting) => {
+    const f = hd.fields.find((x) => x.name.toUpperCase() === name.toUpperCase());
+    if (!f) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}_${setting}).`);
+    return f;
+  };
+  const gf = group ? field(group, 'COUNT_GROUP') : null;
+  const sf = sums.map((s) => field(s, 'COUNT_SUM'));
+  const n = hd.numRecords;
+  cv = { group: gf ? new Array(n + 1) : null, sums: sf.map(() => new Float64Array(n + 1).fill(NaN)) };
+  const perPiece = Math.max(1, Math.floor((4 << 20) / hd.recordLength));       // About 4 MB at a time.
+  for (let first = 1; first <= n; first += perPiece) {
+    const last = Math.min(n, first + perPiece - 1);
+    const start = hd.headerLength + (first - 1) * hd.recordLength;
+    const bytes = new Uint8Array(await src.read(start, start + (last - first + 1) * hd.recordLength));
+    for (let rec = first; rec <= last; rec++) {
+      const o = (rec - first) * hd.recordLength;
+      if (o + hd.recordLength > bytes.length) break;
+      if (bytes[o] === 0x2a) continue;                                         // Marked deleted.
+      const text = (f) => hd.decoder.decode(bytes.subarray(o + f.offset, o + f.offset + f.length)).replace(/\0/g, '').trim();
+      if (gf) cv.group[rec] = text(gf);
+      for (let j = 0; j < sf.length; j++) {
+        const t = text(sf[j]), v = t === '' ? NaN : Number(t);
+        if (Number.isFinite(v)) cv.sums[j][rec] = v;
+      }
+    }
+  }
+  countValueCache.set(key, cv);
+  return cv;
+}
+
+/** Whether any part of line or polygon feature f is inside the box (or, for a polygon, the box is inside it). */
+function featureInBox(L, f, bx) {
+  const fb = L.featBox, b = 4 * f;
+  if (fb[b + 2] < bx.minLon || fb[b] > bx.maxLon || fb[b + 3] < bx.minLat || fb[b + 1] > bx.maxLat) return false;
+  const c = L.coords, ps = L.partStart, fp = L.featPart;
+  const inBox = (x, y) => x >= bx.minLon && x <= bx.maxLon && y >= bx.minLat && y <= bx.maxLat;
+  for (let p = fp[f]; p < fp[f + 1]; p++) {
+    for (let i = ps[p]; i < ps[p + 1]; i++) {
+      const x = c[2 * i], y = c[2 * i + 1];
+      if (inBox(x, y)) return true;
+      if (i > ps[p] && segmentCrossesBox(c[2 * i - 2], c[2 * i - 1], x, y, bx)) return true;
+    }
+  }
+  if (!L.isPolygon) return false;
+  // No edge in the box: it is either outside the polygon or wholly inside it (its center tells).
+  const cx = (bx.minLon + bx.maxLon) / 2, cy = (bx.minLat + bx.maxLat) / 2;
+  let inside = false;
+  for (let p = fp[f]; p < fp[f + 1]; p++) {
+    for (let i = ps[p], j = ps[p + 1] - 1; i < ps[p + 1]; j = i++) {
+      const xi = c[2 * i], yi = c[2 * i + 1], xj = c[2 * j], yj = c[2 * j + 1];
+      if ((yi > cy) !== (yj > cy) && cx < (xj - xi) * (cy - yi) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function segmentCrossesBox(ax, ay, bx2, by2, bx) {
+  if (Math.max(ax, bx2) < bx.minLon || Math.min(ax, bx2) > bx.maxLon || Math.max(ay, by2) < bx.minLat || Math.min(ay, by2) > bx.maxLat) return false;
+  const corners = [[bx.minLon, bx.minLat], [bx.maxLon, bx.minLat], [bx.maxLon, bx.maxLat], [bx.minLon, bx.maxLat]];
+  for (let s = 0; s < 4; s++) {
+    const [qx1, qy1] = corners[s], [qx2, qy2] = corners[(s + 1) % 4];
+    if (segmentsCross(ax, ay, bx2, by2, qx1, qy1, qx2, qy2)) return true;
+  }
+  return false;
+}
+
+function segmentsCross(p1x, p1y, p2x, p2y, q1x, q1y, q2x, q2y) {
+  const cr = (ax, ay, bx2, by2, cx, cy) => (bx2 - ax) * (cy - ay) - (by2 - ay) * (cx - ax);
+  const d1 = cr(q1x, q1y, q2x, q2y, p1x, p1y), d2 = cr(q1x, q1y, q2x, q2y, p2x, p2y);
+  const d3 = cr(p1x, p1y, p2x, p2y, q1x, q1y), d4 = cr(p1x, p1y, p2x, p2y, q2x, q2y);
+  return ((d1 > 0) !== (d2 > 0) || d1 === 0 || d2 === 0) && ((d3 > 0) !== (d4 > 0) || d3 === 0 || d4 === 0);
 }
