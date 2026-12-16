@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=91';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=91';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=92';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=92';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -1023,12 +1023,23 @@ function stampPoints(ctx, L, v, dot, color, shape) {
 // nearest (ID button)
 // The feature drawn nearest the screen position, over all layers, among features visible in
 // the panel.  The distance is measured to the edge of the symbol or line, so a click on a point
-// drawn on top of a line selects the point; ties go to the lower layer number.
+// drawn on top of a line selects the point; ties go to the lower layer number.  A click inside a
+// polygon counts as insidePx from it, so a point or line closer than that still wins; inside
+// several polygons, the smallest one wins (as DrawMapPC2's NearestFeature).
 function nearest(m) {
-  self.postMessage({ type: 'nearestResult', id: m.id, result: findNearest(m.view, m.x, m.y, m.halves, m.preferPx || 0, m.hidden) });
+  self.postMessage({ type: 'nearestResult', id: m.id, result: findNearest(m.view, m.x, m.y, m.halves, m.preferPx || 0, m.hidden, m.insidePx || 0) });
 }
 
-function findNearest(v, x, y, halves, preferPx, hidden) {
+/** True if a candidate (distance d, inside, area) beats best: a tie goes to the polygon the click is
+ *  inside, then to the smaller polygon, then to the one found first. */
+function beatsBest(best, d, inside, area) {
+  if (!best || d < best.distance - 1e-6) return true;
+  if (d > best.distance + 1e-6) return false;
+  if (inside && !best.inside) return true;
+  return inside && best.inside && area < best.area;
+}
+
+function findNearest(v, x, y, halves, preferPx, hidden, insidePx) {
   const W = v.width, H = v.height;
   let best = null;
   for (let k = 0; k < layers.length; k++) {
@@ -1041,10 +1052,12 @@ function findNearest(v, x, y, halves, preferPx, hidden) {
         if (v.ox + fb[b + 2] * v.kx < 0 || v.ox + fb[b] * v.kx > W || v.oy - fb[b + 1] * v.ky < 0 || v.oy - fb[b + 3] * v.ky > H) continue;
         let bestV = -1, bestVd2 = Infinity, segD = Infinity;
         let spotX = 0, spotY = 0;                     // The place on the line nearest the click.
+        let inside = false;                           // Polygons: even-odd count of the rings around the click.
         for (let p = fp[f]; p < fp[f + 1]; p++) {
           let prevX = 0, prevY = 0;
           for (let i = ps[p]; i < ps[p + 1]; i++) {
             const sx = v.ox + c[2 * i] * v.kx, sy = v.oy - c[2 * i + 1] * v.ky;
+            if (insidePx > 0 && L.isPolygon && i > ps[p] && (prevY > y) !== (sy > y) && x < prevX + (y - prevY) * (sx - prevX) / (sy - prevY)) inside = !inside;
             const d2 = (sx - x) ** 2 + (sy - y) ** 2;
             if (d2 < bestVd2) { bestVd2 = d2; bestV = i; }
             if (i > ps[p]) {
@@ -1059,9 +1072,13 @@ function findNearest(v, x, y, halves, preferPx, hidden) {
             spotX = v.ox + c[2 * bestV] * v.kx; spotY = v.oy - c[2 * bestV + 1] * v.ky;
           }
         }
-        const d = Math.max(0, segD - half);
-        if (!best || d < best.distance) {
-          best = { layerIndex: k, featureIndex: f, record: L.featRec[f], lon: c[2 * bestV], lat: c[2 * bestV + 1], distance: d, spotX, spotY };
+        let d = Math.max(0, segD - half), area = 0;
+        if (inside) {
+          d = Math.min(d, insidePx);
+          area = Math.abs((fb[b + 2] - fb[b]) * v.kx * (fb[b + 3] - fb[b + 1]) * v.ky);
+        }
+        if (beatsBest(best, d, inside, area)) {
+          best = { layerIndex: k, featureIndex: f, record: L.featRec[f], lon: c[2 * bestV], lat: c[2 * bestV + 1], distance: d, spotX, spotY, inside, area };
         }
       }
     } else {
@@ -1070,13 +1087,13 @@ function findNearest(v, x, y, halves, preferPx, hidden) {
         const sx = v.ox + xy[2 * i] * v.kx, sy = v.oy - xy[2 * i + 1] * v.ky;
         if (sx < 0 || sy < 0 || sx > W || sy > H) continue;
         const d = Math.max(0, Math.sqrt((sx - x) ** 2 + (sy - y) ** 2) - half);
-        if (!best || d < best.distance) {
+        if (beatsBest(best, d, false, 0)) {
           best = { layerIndex: k, record: L.rec[i], lon: xy[2 * i], lat: xy[2 * i + 1], distance: d };
         }
       }
     }
   }
-  if (best && best.featureIndex !== undefined && preferPx > 0) {
+  if (best && best.featureIndex !== undefined && preferPx > 0 && !best.inside) {   // Not for a polygon clicked inside: its spot is on the edge.
     // A point feature (e.g. a road intersection) within preferPx of the place on the street
     // nearest the click is shown instead of the street.
     const pt = pointNearSpot(v, best.spotX, best.spotY, preferPx, hidden);

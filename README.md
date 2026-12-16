@@ -8,7 +8,9 @@ the same tools as the Windows DrawMap:
 
 - Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
 - the pan buttons, mouse-wheel zoom and dragging
-- ID (at the top of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop
+- ID (at the top of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop.
+  Click near a point or line, or anywhere inside a polygon: a point or line within a few pixels of the click
+  still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
 - MapTips: rest the mouse on a road or point of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
