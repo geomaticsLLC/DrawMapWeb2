@@ -56,9 +56,9 @@ the same tools as the Windows DrawMap:
 - a scale bar and a north arrow
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the
   choice is remembered in this browser (like the bookmarks) for each data folder
-- the version number, small and gray, at the upper right of the legend (for example `v84`): it is
+- the version number, in the status bar when you press `V` (for example `DrawMap version 84`): it is
   the `?v=N` the page was loaded with, so it shows which release this browser is running
-  (the Windows DrawMap shows the date it was built there instead, for example `2026-12-15`)
+  (the Windows DrawMap shows the date it was built instead, for example `2026-12-15`)
 - a small arrow beside LEGEND: a click on the legend's title row folds the legend away to that row,
   and a second click opens it again (key L); remembered in this browser (in Windows: in
   `DrawMap_Legend.txt` in `WORKING_FOLDER`)
@@ -111,6 +111,7 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 | `B` | Bookmarks… |
 | `M` | Markups… |
 | `Esc` | End the tool in use |
+| `V` | Show the version in the status bar |
 | `?` | Open or close the Shortcuts list |
 
 ## Privacy
@@ -170,7 +171,7 @@ Firefox and Safari work too, but they can't remember the folder, so you choose i
 | `LAYERn=` paths | Only the file name is used. The file is looked for in the opened folder and up to 3 levels of subfolders. |
 | `WORKING_FOLDER` and `LAYERn_CREATE_SIDX` | Accepted, but ignored. |
 | `.sidx` spatial index files | Not needed. ID finds the record number directly and reads only that record from the .DBF file. |
-| Version mark at the upper right of the legend | The release number, for example `v84` (the `?v=N` of the page). The Windows version shows the date the program was built, for example `2026-12-15`, which changes with every compile. |
+| Version (key `V`, in the status bar) | The release number, for example `v84` (the `?v=N` of the page). The Windows version shows the date the program was built, for example `2026-12-15`, which changes with every compile. |
 
 All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
 `DIAMOND`, `CROSS` or `STAR` for points), size and color,
@@ -486,4 +487,4 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
 | `data/<name>/` | Public sample data sets; `files.json` lists the files (written by `tools/make-manifest.ps1`). |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`http://localhost:8765/?testdata`). |
-| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. The page shows that number at the upper right of the legend. |
+| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. The page shows that number when you press `V`. |

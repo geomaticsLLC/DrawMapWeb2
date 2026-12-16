@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=90';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=90';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=90';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=90';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=91';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=91';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=91';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=91';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -32,7 +32,7 @@ const DRAG_PROMPT = 'Drag: hold the left mouse button down and move the mouse to
 const ID_PROMPT = 'Click near a symbol (Esc or another tool ends ID)';
 
 const $ = (id) => document.getElementById(id);
-// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown at the upper right of the legend.
+// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown in the status bar by the V key.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=90', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=91', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1356,10 +1356,7 @@ function drawLegend(R) {
   const checkW = Math.max(9 * dpr, Math.round(textH * 0.75));
   const tipW = cfg.layers.some((_, k) => hasMapTip(k)) ? checkW + gap : 0;   // The column of MapTip bubbles.
   const sx = pad + checkW + gap + tipW;   // Symbol sample, right of the check box (and the MapTip bubble).
-  ctx.font = uiFont(0.8);
-  const verText = 'v' + APP_VERSION, verW = ctx.measureText(verText).width;   // The release number, small, at the upper right.
-  ctx.font = uiFont();
-  const arrowW = Math.round(textH * 0.5), sideW = Math.max(verW, arrowW);   // The fold arrow at the upper left, the version at the upper right.
+  const arrowW = Math.round(textH * 0.5), sideW = arrowW;   // The fold arrow at the upper left (as much room at the right, so LEGEND stays centered).
   const titleBoxW = titleW + 2 * (gap + sideW + pad);
   const shown = legendFolded ? [] : rows;   // Folded: the title row only.
   const boxW = legendFolded ? titleBoxW : Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleBoxW);
@@ -1373,9 +1370,6 @@ function drawLegend(R) {
   ctx.font = uiFont(1, true);
   ctx.fillStyle = '#000';
   ctx.fillText(LEGEND_TITLE, x0 + (boxW - titleW) / 2, y0 + pad + titleH / 2);
-  ctx.font = uiFont(0.8);
-  ctx.fillStyle = '#777';
-  ctx.fillText(verText, x0 + boxW - pad - verW, y0 + pad + titleH / 2);
   legendTitleRect = { x: x0, y: y0, w: boxW, h: pad + titleH };
   drawFoldArrow(x0 + pad, y0 + pad + titleH / 2, arrowW, legendFolded);
   ctx.fillStyle = '#000';
@@ -1828,7 +1822,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=90', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=91', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2771,7 +2765,7 @@ document.addEventListener('keydown', (e) => {
 const SHORTCUT_HELP = [
   ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
   ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
-  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['?', 'Show or close this list'],
+  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['V', 'Show the version'], ['?', 'Show or close this list'],
 ];
 
 // Tools > Shortcuts... (or the ? key): the keys in a panel that stays open while the map is used.
@@ -2842,6 +2836,7 @@ document.addEventListener('keydown', (e) => {
         done = true;
       }
       break;
+    case 'v': case 'V': setStatus(`DrawMap version ${APP_VERSION}.`); done = true; break;
     case '?': if (!ui.toolsMenu.hidden) closeToolsMenu(); toggleShortcutsPanel(); done = true; break;
     case 'Backspace': if (measureMode) { undoMeasurePoint(); done = true; } break;
   }
@@ -3973,7 +3968,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=90');
+    const m = await import('./testhooks.js?v=91');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
