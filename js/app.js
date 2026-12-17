@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=92';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=92';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=92';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=92';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=93';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=93';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=93';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=93';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=92', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=93', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -148,7 +148,7 @@ let layersKey = '';                   // localStorage key of the open data folde
 let lastViewKey = '';
 let lastViewSaved = '', lastViewTimer = 0;
 let layerVisible = [];                // One per layer, LAYER1 first.
-let legendRows = [];                  // Legend rows on the canvas {x, y, w, h}, LAYER1 first (for clicks).
+let legendRows = [];                  // Per layer, LAYER1 first: its legend rows on the canvas {x, y, w, h} (null: not shown; for clicks).
 let legendFolded = (() => { try { return localStorage.getItem('drawmap.legendFolded') === '1'; } catch { return false; } })();   // Hide the legend: only its title row shows.
 let legendTitleRect = null;            // The legend's title row {x, y, w, h}: a click folds or opens the legend.
 let legendClick = false;              // The mouse button went down on the legend.
@@ -457,8 +457,14 @@ function dotPixels(k) {
   return Math.max(isLine ? 1 : 2, lc.symbolSizeMm * 96 * dpr / 25.4);
 }
 
+/** The layers in legend order, top row first: LAYER_ORDER_BOTTOM_TO_TOP the other way round (default LAYER1 first). */
+function legendOrder() {
+  return [...cfg.drawOrder].reverse();
+}
+
 function symbolsForWorker() {
-  return cfg.layers.map((lc, k) => ({ sizePx: dotPixels(k), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
+  // rank: the layer's place in LAYER_ORDER_BOTTOM_TO_TOP (0 is drawn first, at the bottom).
+  return cfg.layers.map((lc, k) => ({ rank: cfg.drawOrder.indexOf(k), sizePx: dotPixels(k), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr } : null }));
 }
 
@@ -1320,7 +1326,7 @@ function setLegendFolded(folded) {
 
 const LEGEND_TITLE = 'LEGEND';
 function drawLegend(R) {
-  legendRows = [];
+  legendRows = cfg ? cfg.layers.map(() => null) : [];
   legendTitleRect = null;
   legendTipRects = cfg ? cfg.layers.map(() => null) : [];
   if (!cfg || !data) return 0;
@@ -1330,7 +1336,8 @@ function drawLegend(R) {
   ctx.font = uiFont();
   ctx.textBaseline = 'middle';
   const textH = 15 * dpr;
-  const rows = cfg.layers.flatMap((lc, k) => {
+  const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
+    const lc = cfg.layers[k];
     const size = dotPixels(k);
     const row = {
       k, first: true, hasSymbol: true,
@@ -1379,7 +1386,7 @@ function drawLegend(R) {
     const cx = x0 + sx + sampleW / 2, cy = y + r.h / 2;
     const visible = isLayerVisible(r.k);
     if (r.first) {
-      legendRows.push({ x: x0, y, w: boxW, h: r.h });
+      legendRows[r.k] = { x: x0, y, w: boxW, h: r.h };
       drawCheckBox(Math.round(x0 + pad), Math.round(cy - checkW / 2), checkW, visible);
       if (hasMapTip(r.k)) {                                  // The MapTip bubble (on or off).
         const t = { x: Math.round(x0 + pad + checkW + gap), y: Math.round(cy - checkW / 2), w: checkW, h: checkW };
@@ -1822,7 +1829,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=92', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=93', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2995,7 +3002,7 @@ function isLayerDrawn(k) {
 
 /** The layer whose legend row is at canvas position p, or -1. */
 function legendRowAt(p) {
-  return legendRows.findIndex((r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
+  return legendRows.findIndex((r) => r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
 }
 
 /** Turn layer k off or on, save the choice, and redraw the map. */
@@ -3971,7 +3978,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=92');
+    const m = await import('./testhooks.js?v=93');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }

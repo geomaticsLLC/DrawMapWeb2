@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=92';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=92';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=93';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=93';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -452,6 +452,13 @@ function render(m) {
   self.postMessage({ type: 'rendered', id: m.id, bitmap, ms: performance.now() - t0 }, [bitmap]);
 }
 
+/** Layer indexes in drawing order, bottom first: by symbols[k].rank, else the highest number first. */
+function drawOrder(symbols) {
+  const ks = layers.map((_, k) => k).filter((k) => k < symbols.length);
+  const rank = (k) => (symbols[k].rank >= 0 ? symbols[k].rank : layers.length - 1 - k);
+  return ks.sort((a, b) => rank(a) - rank(b));
+}
+
 function drawMap(v, symbols, background) {
   const canvas = new OffscreenCanvas(v.width, v.height);
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -472,8 +479,10 @@ function drawMap(v, symbols, background) {
     }
   }
 
-  // The highest-numbered layer first, so LAYER1 ends up on top.
-  for (let k = layers.length - 1; k >= 0; k--) {
+  // LAYER_ORDER_BOTTOM_TO_TOP: the layer of rank 0 first (default: the highest-numbered layer first,
+  // so LAYER1 ends up on top).
+  const order = drawOrder(symbols);
+  for (const k of order) {
     const L = layers[k], s = symbols[k];
     if (s.hidden) continue;                                   // Turned off in the legend.
     if (L.isPolygon && (s.fill || L.cls)) fillPolygons(ctx, L, v, s.fill, s.fillOpacity);   // Under the outlines.
@@ -485,7 +494,7 @@ function drawMap(v, symbols, background) {
     else stampPoints(ctx, L, v, s.sizePx, s.color, L.symbolType);
   }
   // Labels on top of every layer (LAYERn_LABEL_FIELDS), at their LABEL_SCALE or closer.
-  for (let k = layers.length - 1; k >= 0; k--) {
+  for (const k of order) {
     const L = layers[k], s = symbols[k];
     if (s.hidden || !s.label || !L.labels || feetPerInch(v, s.label.dpi) > s.label.scale) continue;
     drawLabels(ctx, L, v, s.label.dpi);

@@ -70,6 +70,12 @@
 //   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
 //                          e.g. 2000 for parcels.  Outside its scales a layer is not drawn, labelled,
 //                          identified or MapTipped, and its legend name is gray.  As DrawMapPC2.
+//   LAYER_ORDER_BOTTOM_TO_TOP  The drawing order as layer numbers, e.g. 10,8,3,7,4,5,2,1,6,9: the first
+//                          is drawn first (at the bottom), the last on top.  The legend lists the
+//                          layers the other way round, the top layer in its first row.  Numbers above
+//                          NUM_LAYERS_TO_DISPLAY are left out; layers not listed are drawn first,
+//                          under the others, highest number first.  Default: the highest-numbered
+//                          layer first, so LAYER1 ends up on top.  As DrawMapPC2.
 //   MAP_BACKGROUND_COLOR   Map background color, written the same way.  Default WHITE.
 //   LOWER_LEFT_LAT_LON     One corner of the extract box: Lat,Lon in decimal degrees.
 //   UPPER_RIGHT_LAT_LON    The opposite corner.  If both are left out, the whole Shape files
@@ -93,7 +99,7 @@ export const SYMBOLS = ['DOT', 'SQUARE', 'TRIANGLE', 'DIAMOND', 'CROSS', 'STAR',
 const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FIELD', 'ONEWAY_FORWARD',
   'ONEWAY_BACKWARD', 'CLASS_FIELD', 'NAME_FIELDS', 'EXCLUDED_CLASSES', 'PENALTY_CLASSES', 'PENALTY_FACTOR',
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
-const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
+const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
 const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
@@ -176,6 +182,21 @@ export function parseConfig(text) {
   }
 
   for (let n = 1; n <= count; n++) cfg.layers.push(readLayer(n, value, errors));
+
+  // LAYER_ORDER_BOTTOM_TO_TOP: cfg.drawOrder, indexes into cfg.layers in drawing order, bottom first
+  // (each layer once).  Numbers past the layers drawn are left out and repeats count once; layers
+  // not listed go first (under the others), highest number first.
+  const listed = [];
+  for (const part of value('LAYER_ORDER_BOTTOM_TO_TOP').split(/[,; ]+/).filter((s) => s.length > 0)) {
+    if (!/^\d+$/.test(part) || +part < 1) {
+      errors.push(`LAYER_ORDER_BOTTOM_TO_TOP must be layer numbers separated by commas, e.g. 3,1,2 (found "${part}").`);
+      break;
+    }
+    if (+part <= count && !listed.includes(+part - 1)) listed.push(+part - 1);
+  }
+  cfg.drawOrder = [];
+  for (let k = count - 1; k >= 0; k--) if (!listed.includes(k)) cfg.drawOrder.push(k);
+  cfg.drawOrder.push(...listed);
 
   // Route tool: {graphName, penaltyFactor}, or null when ROADS_SHAPEFILE is not given.
   cfg.routing = null;

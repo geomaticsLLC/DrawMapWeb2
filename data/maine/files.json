@@ -1,5 +1,25 @@
 [
     {
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft.dbf",
+        "kind":  "file",
+        "size":  5837426
+    },
+    {
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft.prj",
+        "kind":  "file",
+        "size":  505
+    },
+    {
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft.shp",
+        "kind":  "file",
+        "size":  67920172
+    },
+    {
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft.shx",
+        "kind":  "file",
+        "size":  2335044
+    },
+    {
         "name":  "Building_Footprints.dbf",
         "kind":  "file",
         "size":  5034594
@@ -72,7 +92,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  4149
+        "size":  4361
     },
     {
         "name":  "General_Zones.dbf",
