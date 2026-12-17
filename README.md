@@ -57,7 +57,10 @@ the same tools as the Windows DrawMap:
   pale yellow dot and the tool turns off. Esc or choosing it again cancels it.
 - a scale bar and a north arrow
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the
-  choice is remembered in this browser (like the bookmarks) for each data folder
+  choice is remembered in this browser (like the bookmarks) for each data folder. The legend
+  lists the layers in the reverse order they are drawn: the layer on top of the Legend list is
+  drawn last, topmost, and the layer at the bottom of the Legend list is drawn first, bottommost
+  (see [Drawing order](#drawing-order-layer_order_bottom_to_top) below)
 - the version number, in the status bar when you press `V` (for example `DrawMap version 84`): it is
   the `?v=N` the page was loaded with, so it shows which release this browser is running
   (the Windows DrawMap shows the date it was built instead, for example `2026-12-15`)
@@ -180,6 +183,33 @@ All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGL
 `MAP_BACKGROUND_COLOR`, and `LOWER_LEFT_LAT_LON` / `UPPER_RIGHT_LAT_LON` (leave both out to
 draw the whole files).
 
+### Drawing order (LAYER_ORDER_BOTTOM_TO_TOP)
+
+Which layer is drawn on top can be set whatever its LAYERn number (Windows, web and the phone
+version):
+
+```
+LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER10 (the contours) is drawn first, under everything, and LAYER9 (the geodetic control points) last, on top. |
+
+- The LEGEND lists the layers in the reverse order they are drawn. The layer on top of the
+  Legend list is drawn last, topmost. The layer at the bottom of the Legend list is drawn first,
+  bottommost. With the example the legend reads, from the top: LAYER9, LAYER6, LAYER1, LAYER2,
+  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10.
+- The LAYERn numbers themselves do not change: the other settings still use them, and the status
+  bar counts still list LAYER1 first.
+- A layer left out of the list is drawn first, under the listed layers (the highest number
+  first), so it is at the bottom of the legend. A number above `NUM_LAYERS_TO_DISPLAY` is
+  skipped, and a number listed twice counts once; anything that is not a layer number is an error.
+- Without the line the highest-numbered layer is drawn first, so LAYER1 is on top and the legend
+  lists LAYER1 first.
+- Street labels are still drawn over every layer. The phone site's copy of the Maine sample
+  leaves out 10, because it has no contours layer.
+
 ### Filled polygons (FILL_COLOR)
 
 Polygon layers are drawn as outlines unless they have a fill color (both versions):
@@ -194,8 +224,9 @@ LAYER3_FILL_OPACITY=40
 | `LAYERn_FILL_COLOR` | Fill color, written like `SYMBOL_COLOR` (a name, `#RRGGBB` or `R,G,B`). Polygon layers only. The outline is still drawn on top in `SYMBOL_COLOR`, and holes (a lake inside a town) stay empty. |
 | `LAYERn_FILL_OPACITY` | How solid the fill is, in percent: 100 = solid (the default), 40 = see-through. |
 
-A fill hides the layers drawn under it. Lower layer numbers are drawn on top, so a filled
-layer is usually the last one.
+A fill hides the layers drawn under it, so put a filled layer early in
+`LAYER_ORDER_BOTTOM_TO_TOP` (near the bottom of the legend). Without that line lower layer
+numbers are drawn on top, so a filled layer is usually the last one.
 
 ### Colors by value (COLOR_FIELD)
 
