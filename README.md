@@ -317,6 +317,20 @@ The lines keep their own colors and widths, index contours and their numbers inc
 range is a row of the legend with a band under the line sample. A range includes its lower
 number, so `300+` would include the 300 ft lines, and `302+` starts above them.
 
+How to read `LAYER10_HIGHLIGHT=302+:ORANGE:Over 300 ft`, split at its colons:
+
+| Part | Meaning |
+|---|---|
+| `302+` | The range: lines whose value is 302 or more (`+` means "and over"). |
+| `ORANGE` | The band's color. |
+| `Over 300 ft` | The name in the legend (optional; without it the legend shows `302 and over`). |
+
+The 2 ft contours go 298, 300, 302 and so on, so `302+` marks only the lines above 300 ft, while
+`300+` would also mark the lines at exactly 300 ft. Other ranges are written the same way:
+`300-310:ORANGE:300 to 310 ft` is 300 up to but not including 310, and `<100:BLUE:Under 100 ft` is
+under 100. Several ranges go on one line, separated by commas, for example
+`302+:ORANGE:Over 300 ft, <20:BLUE:Under 20 ft`.
+
 Contour files from ArcGIS often store the elevation with decimals, for example `12.00000`. The
 Windows program can rewrite such a field as whole numbers, which also shrinks the .DBF file
 (the Biddeford contours: 5.8 MB to 1.2 MB):
