@@ -50,7 +50,7 @@ the same tools as the Windows DrawMap:
   lowest and highest point, the climb, the descent and the steepest slope (over 20 ft or more).
   Moving the mouse over the chart shows the height there and a red dot on the map line; where the
   same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
-  Save CSV downloads the points (distance, elevation, Lat, Lon). Not on the phone yet.
+  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMap Phone has it too: its Profile button is under End.
 - Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
