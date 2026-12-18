@@ -15,7 +15,8 @@
 //                          COLOR_RANGES or COLOR_VALUES.  Other features keep the layer's own colors.
 //   LAYERn_COLOR_RANGES    Ranges of numbers and their colors, e.g. 0-100:BLUE, 100-500:GREEN, 500+:RED.
 //                          A range includes its lower number but not its upper one; 500+ is 500 and
-//                          over, <0 is under 0.  The highest range is drawn on top.
+//                          over, <0 is under 0.  The highest range is drawn on top.  A name for the
+//                          legend may follow a second colon, e.g. 500+:RED:Large.
 //   LAYERn_COLOR_VALUES    Single values, text or numbers, with their colors and (optional) names for
 //                          the legend, e.g. D:BLUE:Democrat, R:RED:Republican.  Capitals do not count.
 //                          A value or name with , ; or : goes in double quotes; "" is the blank value.
@@ -24,6 +25,12 @@
 //   LAYERn_INDEX_EVERY     The index interval in the field's units, e.g. 10 (needed with INDEX_FIELD).
 //   LAYERn_INDEX_SIZE_MM   Line width of the index contours in millimeters (default: twice SYMBOL_SIZE_MM).
 //   LAYERn_INDEX_COLOR     Color of the index contours (default: SYMBOL_COLOR).
+//   LAYERn_HIGHLIGHT       Line layers with COLOR_FIELD or INDEX_FIELD: a see-through band, like a
+//                          highlighter pen, under the lines whose value is in these ranges, written
+//                          like COLOR_RANGES, e.g. 302+:ORANGE:Over 300 ft.  The lines keep their own
+//                          colors and widths.  Each range is a row of the legend.
+//   LAYERn_HIGHLIGHT_SIZE_MM   The band's width in millimeters (default 2).
+//   LAYERn_HIGHLIGHT_OPACITY   The band's opacity, 0 to 100 percent (default 50).
 //   LAYERn_FILL_COLOR      Polygon layers: fill color, written the same way (default: no fill).
 //                          The outline is still drawn on top in SYMBOL_COLOR; holes stay empty.
 //   LAYERn_FILL_OPACITY    Opacity of the fill in percent, 0 to 100 (default 100 = solid).
@@ -110,7 +117,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -541,6 +548,29 @@ function readLayer(n, value, errors) {
     }
   }
 
+  // LAYERn_HIGHLIGHT, _HIGHLIGHT_SIZE_MM, _HIGHLIGHT_OPACITY: see-through bands under the lines whose
+  // COLOR_FIELD or INDEX_FIELD value is in the ranges (line layers; checked when the layer is loaded).
+  layer.highlight = [];
+  layer.highlightSizeMm = 2;
+  layer.highlightOpacity = 0.5;
+  const hlText = value(`${key}_HIGHLIGHT`), hlSize = value(`${key}_HIGHLIGHT_SIZE_MM`), hlOpacity = value(`${key}_HIGHLIGHT_OPACITY`);
+  if (hlText.length > 0) {
+    if (!layer.colorField) errors.push(`${key}_HIGHLIGHT needs ${key}_COLOR_FIELD or ${key}_INDEX_FIELD (the field whose values it highlights).`);
+    else if (layer.colorByValue) errors.push(`${key}_HIGHLIGHT needs a field of numbers: it cannot be used with ${key}_COLOR_VALUES.`);
+    else layer.highlight = readColorRanges(`${key}_HIGHLIGHT`, hlText, errors);
+  }
+  if ((hlSize.length > 0 || hlOpacity.length > 0) && hlText.length === 0) errors.push(`${key}${hlSize.length > 0 ? '_HIGHLIGHT_SIZE_MM' : '_HIGHLIGHT_OPACITY'} needs ${key}_HIGHLIGHT.`);
+  if (hlSize.length > 0) {
+    const mm = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(hlSize) ? parseFloat(hlSize) : NaN;
+    if (mm > 0 && mm <= 50) layer.highlightSizeMm = mm;
+    else errors.push(`${key}_HIGHLIGHT_SIZE_MM must be a number greater than 0 and at most 50 (found "${hlSize}").`);
+  }
+  if (hlOpacity.length > 0) {
+    const pct = /^[+-]?(\d+\.?\d*|\.\d+)$/.test(hlOpacity) ? parseFloat(hlOpacity) : NaN;
+    if (pct >= 0 && pct <= 100) layer.highlightOpacity = pct / 100;
+    else errors.push(`${key}_HIGHLIGHT_OPACITY must be a percentage from 0 to 100 (found "${hlOpacity}").`);
+  }
+
   // LAYERn_LABEL_POSITION: ABOVE (default), ON_LINE, or ON_INDEX (in the line, index contours only).
   layer.labelOnLine = false;
   layer.labelIndexOnly = false;
@@ -584,6 +614,12 @@ export function readColorRanges(key, text, errors) {
   const list = found.map((m, i) => {
     let colorText = text.slice(m.index + m[0].length, i + 1 < found.length ? found[i + 1].index : text.length).trim();
     if (i === found.length - 1) colorText = colorText.replace(/[,; ]+$/, '');
+    let name = '';                                   // An optional name for the legend: 302+:ORANGE:Over 300 ft.
+    const colon = colorText.indexOf(':');
+    if (colon >= 0) {
+      name = colorText.slice(colon + 1).trim().replace(/^"(.*)"$/, '$1').trim();
+      colorText = colorText.slice(0, colon).trim();
+    }
     const r = { lo: -Infinity, hi: Infinity, color: parseColor(colorText), label: '' };
     if (m[1] !== undefined) { r.hi = +m[1]; r.label = `under ${m[1]}`; }
     else if (m[2] !== undefined) { r.lo = +m[2]; r.label = `${m[2]} and over`; }
@@ -593,6 +629,7 @@ export function readColorRanges(key, text, errors) {
       r.label = `${m[3]} - ${m[4]}`;
       if (r.lo >= r.hi) errors.push(`${key}: the range ${r.label} must go from a lower to a higher number.`);
     }
+    if (name) r.label = name;
     if (!r.color) errors.push(`${key}: the color of the range ${r.label} must be a color name, #RRGGBB, or R,G,B (found "${colorText}").`);
     return r;
   });

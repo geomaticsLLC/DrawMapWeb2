@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=96';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=96';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=97';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=97';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -194,6 +194,7 @@ async function loadLayer(lc, box, whole, progress) {
   else throw new Error(`Shape type ${shapeName} is not supported (point, line and polygon files only).`);
   L.isPolygon = [5, 15, 25].includes(shapeType);
   if (lc.indexEvery > 0 && (!L.isLine || L.isPolygon)) throw new Error(`${lc.name}_INDEX_FIELD can only be used for a line layer (this is a ${shapeName} layer).`);
+  if (lc.highlight && lc.highlight.length && !L.isLine) throw new Error(`${lc.name}_HIGHLIGHT can only be used for a line or polygon layer (this is a ${shapeName} layer).`);
   if (lc.fill && !L.isPolygon) throw new Error(`${lc.name}_FILL_COLOR can only be used for a polygon layer (this is a ${shapeName} layer).`);
 
   // Symbol type: default by shape type; LINE only for line/polygon layers and vice versa.
@@ -349,6 +350,8 @@ async function colorFeatures(L, lc) {
     return list.findIndex((g) => (lc.colorByValue ? g.value === key || g.number === number : number >= g.lo && number < g.hi)) + 1;
   };
   const cls = new Uint8Array(n), start = new Array(list.length + 2).fill(0);
+  const hlList = lc.highlight || [], hl = hlList.length ? new Uint8Array(n) : null, hlKnown = new Map();
+  const hlStart = new Array(hlList.length + 2).fill(0);
   let anyNumber = false;
   for (let i = 0; i < n; i++) {
     const t = texts[i] || '';
@@ -361,6 +364,16 @@ async function colorFeatures(L, lc) {
     }
     cls[i] = c;
     start[c + 1]++;
+    if (hl) {                              // LAYERn_HIGHLIGHT: its range (0 = none).
+      let h = hlKnown.get(t);
+      if (h === undefined) {
+        const number = numberOf(t);
+        h = hlList.findIndex((g) => number >= g.lo && number < g.hi) + 1;
+        hlKnown.set(t, h);
+      }
+      hl[i] = h;
+      hlStart[h + 1]++;
+    }
   }
   if (n > 0 && !anyNumber && !lc.colorByValue) throw new Error(`The field "${lc.colorField}" has no numbers to ${lc.indexEvery > 0 ? 'find index contours by' : 'color by'} (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
   L.classCounts = start.slice(1);
@@ -371,6 +384,16 @@ async function colorFeatures(L, lc) {
   L.drawOrder = order;
   L.classStart = start;
   L.rangeColors = list.map((g) => g.color);
+  L.hlColors = hlList.map((g) => g.color);
+  L.hlOrder = null;
+  L.hlStart = null;
+  if (hl) {          // The highlighted features, range by range: range h is hlOrder[hlStart[h]] up to hlOrder[hlStart[h + 1] - 1].
+    for (let k = 1; k < hlStart.length; k++) hlStart[k] += hlStart[k - 1];
+    const at = hlStart.slice(), hlOrder = new Int32Array(n);
+    for (let i = 0; i < n; i++) hlOrder[at[hl[i]]++] = i;
+    L.hlOrder = hlOrder;
+    L.hlStart = hlStart;
+  }
 }
 
 /** The Web Mercator box that encloses a Lat/Lon box (its edges stay straight), plus 1 m. */
@@ -499,6 +522,14 @@ function drawMap(v, symbols, background) {
     const L = layers[k], s = symbols[k];
     if (s.hidden) continue;                                   // Turned off in the legend.
     if (L.isPolygon && (s.fill || L.cls)) fillPolygons(ctx, L, v, s.fill, s.fillOpacity);   // Under the outlines.
+    if (L.isLine && L.hlOrder && s.hlPx) {            // LAYERn_HIGHLIGHT: see-through bands under the lines in its ranges.
+      ctx.save();
+      ctx.globalAlpha = s.hlOpacity;
+      for (let h = 1; h + 1 < L.hlStart.length; h++) {
+        if (L.hlStart[h + 1] > L.hlStart[h]) drawLines(ctx, L, v, s.hlPx, L.hlColors[h - 1], L.hlStart[h], L.hlStart[h + 1], L.hlOrder);
+      }
+      ctx.restore();
+    }
     const gaps = onLine.get(k);
     if (L.isLine && gaps && gaps.length) clipLabelGaps(ctx, gaps, v, s.label.dpi);
     if (L.isLine && L.cls && !L.isPolygon) {                  // COLOR_FIELD: one range or value after the other.
@@ -913,7 +944,7 @@ function clipRing(ring, [minX, minY, maxX, maxY]) {
  * reaching far outside the image are clipped segment by segment (huge coordinates upset canvas).
  */
 let scratch = new Float64Array(4096);
-function drawLines(ctx, L, v, width, color, from = -1, to = 0) {       // from, to: only these places of L.drawOrder.
+function drawLines(ctx, L, v, width, color, from = -1, to = 0, order = null) {   // from, to: only these places of L.drawOrder (or of order).
   ctx.strokeStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
   ctx.lineWidth = width;
   ctx.lineJoin = 'round';
@@ -926,7 +957,7 @@ function drawLines(ctx, L, v, width, color, from = -1, to = 0) {       // from, 
   let segs = 0;
   ctx.beginPath();
   for (let q = 0; q < nFeat; q++) {
-    const f = from < 0 ? q : L.drawOrder[from + q];
+    const f = from < 0 ? q : (order || L.drawOrder)[from + q];
     const b = 4 * f;
     if (ox + fb[b + 2] * kx < -pad || ox + fb[b] * kx > W + pad || oy - fb[b + 1] * ky < -pad || oy - fb[b + 3] * ky > H + pad) continue;
     for (let p = fp[f]; p < fp[f + 1]; p++) {

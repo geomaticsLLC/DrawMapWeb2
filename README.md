@@ -262,7 +262,7 @@ LAYER1_COLOR_RANGES=0-100:BLUE, 100-500:GREEN, 500-1000:ORANGE, 1000+:RED
 |---|---|
 | `LAYERn_COLOR_FIELD` | The field with the values. It needs `COLOR_VALUES` or `COLOR_RANGES` (one of them, not both). |
 | `LAYERn_COLOR_VALUES` | `value:color` or `value:color:name`, separated by commas. The name is shown in the legend; without one the value is shown. The whole value must match, but capitals and extra spaces do not count, and numbers match as numbers (`1` is also `1.0`). A value or name with a comma, semicolon or colon goes in double quotes. `""` is the blank value, for example `"":GRAY:No data`. |
-| `LAYERn_COLOR_RANGES` | The ranges and their colors, separated by commas. A range includes its lower number but not its upper one, so 100 is green here. `1000+` is 1000 and over; `<0` is under 0. Ranges may not overlap. |
+| `LAYERn_COLOR_RANGES` | The ranges and their colors, separated by commas. A range includes its lower number but not its upper one, so 100 is green here. `1000+` is 1000 and over; `<0` is under 0. Ranges may not overlap. A name for the legend may follow a second colon, as in `1000+:RED:Large` (default: the range, `1000 and over`). |
 
 Colors are written like `SYMBOL_COLOR`. Points and lines are drawn in the color. Polygons are filled
 with it, as solid as `FILL_OPACITY` says, and keep their outline in `SYMBOL_COLOR`.
@@ -297,6 +297,25 @@ LAYER10_INDEX_COLOR=BROWN
 The legend lists **index (every 10)** and **intermediate** under the layer's name. Like
 `COLOR_FIELD`, the Windows version writes the field's values to `<shape name>.colors` beside the
 Shape file; copy it to the web data folder so the web version need not read the whole .DBF file.
+
+### Highlighting lines by value (HIGHLIGHT)
+
+A layer with `COLOR_FIELD` or `INDEX_FIELD` can mark some of its lines with a see-through band
+under them, like a highlighter pen, for example the contours over 300 ft (Windows and web):
+
+```
+LAYER10_HIGHLIGHT=302+:ORANGE:Over 300 ft
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_HIGHLIGHT` | Ranges of the field's values and their band colors, written like `COLOR_RANGES`, each with an optional name for the legend after a second colon. Line and polygon layers only. |
+| `LAYERn_HIGHLIGHT_SIZE_MM` | The band's width in millimeters (default 2). |
+| `LAYERn_HIGHLIGHT_OPACITY` | The band's opacity, 0 to 100 percent (default 50). |
+
+The lines keep their own colors and widths, index contours and their numbers included; each
+range is a row of the legend with a band under the line sample. A range includes its lower
+number, so `300+` would include the 300 ft lines, and `302+` starts above them.
 
 Contour files from ArcGIS often store the elevation with decimals, for example `12.00000`. The
 Windows program can rewrite such a field as whole numbers, which also shrinks the .DBF file
