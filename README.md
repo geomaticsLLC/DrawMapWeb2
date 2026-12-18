@@ -88,6 +88,9 @@ the same tools as the Windows DrawMap:
 - a small arrow beside LEGEND: a click on the legend's title row folds the legend away to that row,
   and a second click opens it again (key L); remembered in this browser (in Windows: in
   `DrawMap_Legend.txt` in `WORKING_FOLDER`)
+- smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
+  long legend covers less of the map; DrawMap Phone uses 85% and keeps each row a full line high,
+  so a finger can still hit its check box
 - a notice when a new version is published: the page checks the site when it opens, every 30
   minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
   **A new version of DrawMap (vN) is ready** with **Reload** (load it now) and **Later**
