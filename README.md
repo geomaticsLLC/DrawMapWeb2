@@ -328,8 +328,18 @@ LAYER2_LABEL_SCALE=500
 |---|---|
 | `LAYERn_LABEL_FIELDS` | The fields that make the label, joined with spaces (`Main` + `St` = `Main St`). Line layers only. |
 | `LAYERn_LABEL_SCALE` | Labels are shown when the map scale is this many feet to the inch on screen or less, that is, zoomed in at least that far (default 200). |
+| `LAYERn_LABEL_POSITION` | `ABOVE` (default): just above the line. `ON_LINE`: in the line, which is left out under the text, in the line's color, as contour numbers on topographic maps. `ON_INDEX`: the same on the index contours only (needs `INDEX_FIELD`). |
 
 Each label is black with a white halo, follows the direction of its line, sits just above it and is never upside down.
+
+Contour numbers in the index contours:
+
+```
+LAYER10_LABEL_FIELDS=CONTOUR
+LAYER10_LABEL_POSITION=ON_INDEX
+```
+
+With `ON_LINE` or `ON_INDEX` the number is centered on the line, in the line's color (the index color for index contours) with no halo, and the line has a gap under it.
 To keep the map readable, some labels are left out:
 
 - Labels go first on the longest straight stretches of line.

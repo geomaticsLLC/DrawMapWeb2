@@ -57,6 +57,10 @@
 //                          and repeats of a name close together are left out.
 //   LAYERn_LABEL_SCALE     Labels are shown when the map scale is this many feet to the inch on
 //                          screen or less, that is, zoomed in at least that far (default 200).
+//   LAYERn_LABEL_POSITION  Where the labels go:  ABOVE the line (the default, for street names),
+//                          ON_LINE (in the line, which is left out under the text, in the line's
+//                          color, as contour numbers on topographic maps), or ON_INDEX (the same,
+//                          on the index contours only; needs LAYERn_INDEX_FIELD).
 //   LAYERn_MAPTIP          DBF fields shown in a small box above a feature while the mouse is
 //                          within 10 feet of it (not on a phone: it has no mouse).
 //   LAYERn_MAPTIP_COLOR    The box's background color (default WHITE, the LEGEND box's).
@@ -106,7 +110,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -536,6 +540,16 @@ function readLayer(n, value, errors) {
       layer.otherLabel = 'intermediate';
     }
   }
+
+  // LAYERn_LABEL_POSITION: ABOVE (default), ON_LINE, or ON_INDEX (in the line, index contours only).
+  layer.labelOnLine = false;
+  layer.labelIndexOnly = false;
+  const pos = value(`${key}_LABEL_POSITION`).trim().toUpperCase().replace(/ /g, '_');
+  if (pos === 'ON_LINE' || pos === 'ONLINE') layer.labelOnLine = true;
+  else if (pos === 'ON_INDEX' || pos === 'ONINDEX') {
+    if (layer.indexEvery > 0) { layer.labelOnLine = true; layer.labelIndexOnly = true; }
+    else errors.push(`${key}_LABEL_POSITION=ON_INDEX needs ${key}_INDEX_FIELD and ${key}_INDEX_EVERY (the index contours to label).`);
+  } else if (pos !== '' && pos !== 'ABOVE') errors.push(`${key}_LABEL_POSITION must be ABOVE, ON_LINE or ON_INDEX (found "${value(`${key}_LABEL_POSITION`)}").`);
 
   // LAYERn_FILL_COLOR and LAYERn_FILL_OPACITY (polygon layers; checked when the layer is loaded).
   layer.fill = null;

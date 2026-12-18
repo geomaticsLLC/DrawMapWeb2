@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=95';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=95';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=96';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=96';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -488,22 +488,32 @@ function drawMap(v, symbols, background) {
   // LAYER_ORDER_BOTTOM_TO_TOP: the layer of rank 0 first (default: the highest-numbered layer first,
   // so LAYER1 ends up on top).
   const order = drawOrder(symbols);
+  const labelsShown = (L, s) => !s.hidden && s.label && L.labels && feetPerInch(v, s.label.dpi) <= s.label.scale;
+  // LABEL_POSITION ON_LINE, ON_INDEX: those labels are placed first, so the layer's lines can be left out under them.
+  const onLine = new Map();
+  for (const k of order) {
+    const L = layers[k], s = symbols[k];
+    if (labelsShown(L, s) && s.label.onLine) onLine.set(k, placeLabelsFor(L, v, s));
+  }
   for (const k of order) {
     const L = layers[k], s = symbols[k];
     if (s.hidden) continue;                                   // Turned off in the legend.
     if (L.isPolygon && (s.fill || L.cls)) fillPolygons(ctx, L, v, s.fill, s.fillOpacity);   // Under the outlines.
+    const gaps = onLine.get(k);
+    if (L.isLine && gaps && gaps.length) clipLabelGaps(ctx, gaps, v, s.label.dpi);
     if (L.isLine && L.cls && !L.isPolygon) {                  // COLOR_FIELD: one range or value after the other.
       for (let c = 0; c + 1 < L.classStart.length; c++) {
         if (L.classStart[c + 1] > L.classStart[c]) drawLines(ctx, L, v, (c > 0 && s.classPx && s.classPx[c - 1]) || s.sizePx, c === 0 ? s.color : L.rangeColors[c - 1], L.classStart[c], L.classStart[c + 1]);
       }
     } else if (L.isLine) drawLines(ctx, L, v, s.sizePx, s.color);
     else stampPoints(ctx, L, v, s.sizePx, s.color, L.symbolType);
+    if (L.isLine && gaps && gaps.length) ctx.restore();
   }
   // Labels on top of every layer (LAYERn_LABEL_FIELDS), at their LABEL_SCALE or closer.
   for (const k of order) {
     const L = layers[k], s = symbols[k];
-    if (s.hidden || !s.label || !L.labels || feetPerInch(v, s.label.dpi) > s.label.scale) continue;
-    drawLabels(ctx, L, v, s.label.dpi);
+    if (!labelsShown(L, s)) continue;
+    drawLabels(ctx, L, v, s.label.dpi, onLine.get(k), s);
   }
   return canvas;
 }
@@ -618,7 +628,7 @@ function labelFont(dpi) {
 }
 
 /** The labels to draw for layer L in view v: [{text, x, y, angle (degrees), width, height}]. */
-function placeLabels(L, v, dpi, measure) {
+function placeLabels(L, v, dpi, measure, opts = {}) {
   const W = v.width, H = v.height, { ox, oy, kx, ky } = v;
   const pad = (4 * dpi) / 96, edge = 2, cosTurn = Math.cos((LABEL_TURN_DEG * Math.PI) / 180);
   const c = L.coords, ps = L.partStart, fp = L.featPart, fb = L.featBox, labels = L.labels;
@@ -626,6 +636,7 @@ function placeLabels(L, v, dpi, measure) {
   for (let f = 0; f < L.featRec.length; f++) {
     const t = labels[f];
     if (!t) continue;
+    if (opts.indexOnly && (!L.cls || L.cls[f] !== 1)) continue;   // ON_INDEX: index contours only.
     const b = 4 * f;
     if (ox + fb[b + 2] * kx < 0 || ox + fb[b] * kx > W || oy - fb[b + 1] * ky < 0 || oy - fb[b + 3] * ky > H) continue;
     let sz = sizes.get(t);
@@ -657,9 +668,26 @@ function placeLabels(L, v, dpi, measure) {
           shown = ((shown % 360) + 540) % 360 - 180;
           if (shown > 90) ang -= 180;
           else if (shown < -90) ang += 180;
-          // Just above the line (beside it when steep), so the line does not run through the text.
-          const off = sz.h / 2 + pad / 2, rad = (ang * Math.PI) / 180;
-          cands.push({ text: t, x: (xs[a] + xs[e]) / 2 + Math.sin(rad) * off, y: (ys[a] + ys[e]) / 2 - Math.cos(rad) * off, angle: ang, len: chord, width: sz.w, height: sz.h });
+          if (opts.onLine) {
+            // In the line (ON_LINE, ON_INDEX): centered on the run, halfway along it.
+            let length = 0;
+            for (let q = a; q < e; q++) length += Math.hypot(xs[q + 1] - xs[q], ys[q + 1] - ys[q]);
+            let mx = (xs[a] + xs[e]) / 2, my = (ys[a] + ys[e]) / 2, walked = 0;
+            for (let q = a; q < e; q++) {
+              const sl = Math.hypot(xs[q + 1] - xs[q], ys[q + 1] - ys[q]);
+              if (sl > 0 && walked + sl >= length / 2) {
+                const u = (length / 2 - walked) / sl;
+                mx = xs[q] + u * (xs[q + 1] - xs[q]); my = ys[q] + u * (ys[q + 1] - ys[q]);
+                break;
+              }
+              walked += sl;
+            }
+            cands.push({ text: t, x: mx, y: my, angle: ang, len: chord, width: sz.w, height: sz.h, f });
+          } else {
+            // Just above the line (beside it when steep), so the line does not run through the text.
+            const off = sz.h / 2 + pad / 2, rad = (ang * Math.PI) / 180;
+            cands.push({ text: t, x: (xs[a] + xs[e]) / 2 + Math.sin(rad) * off, y: (ys[a] + ys[e]) / 2 - Math.cos(rad) * off, angle: ang, len: chord, width: sz.w, height: sz.h, f });
+          }
         }
         a = e;
       }
@@ -676,7 +704,7 @@ function placeLabels(L, v, dpi, measure) {
       if (o.text === cd.text && (o.x - cd.x) ** 2 + (o.y - cd.y) ** 2 < minRepeat * minRepeat) { ok = false; break; }
       if (labelsOverlap(cd, o, pad)) { ok = false; break; }
     }
-    if (ok) placed.push({ text: cd.text, x: cd.x, y: cd.y, angle: cd.angle, width: cd.width, height: cd.height });
+    if (ok) placed.push({ text: cd.text, x: cd.x, y: cd.y, angle: cd.angle, width: cd.width, height: cd.height, f: cd.f });
   }
   return placed;
 }
@@ -706,14 +734,38 @@ function labelsOverlap(p, q, pad) {
   return true;
 }
 
-function drawLabels(mapCtx, L, v, dpi) {
+/** ON_LINE / ON_INDEX: the labels of layer L in view v, placed before the layer is drawn. */
+function placeLabelsFor(L, v, s) {
+  const dpi = s.label.dpi, em = (LABEL_POINTS * dpi) / 72;
+  const mctx = new OffscreenCanvas(8, 8).getContext('2d');
+  mctx.font = labelFont(dpi);
+  return placeLabels(L, v, dpi, (t) => ({ w: mctx.measureText(t).width, h: em }), { onLine: true, indexOnly: !!s.label.indexOnly });
+}
+
+/** Clip ctx to the map outside the labels' boxes, so the lines are left out under them (ctx.restore() ends it). */
+function clipLabelGaps(ctx, placed, v, dpi) {
+  const gap = (1.5 * dpi) / 96;              // Room between the text and the ends of the line.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, v.width, v.height);
+  for (const lp of placed) {
+    const c = labelCorners(lp, gap);
+    ctx.moveTo(c[0][0], c[0][1]);
+    for (let i = 1; i < 4; i++) ctx.lineTo(c[i][0], c[i][1]);
+    ctx.closePath();
+  }
+  ctx.clip('evenodd');
+}
+
+function drawLabels(mapCtx, L, v, dpi, placedAhead = null, s = null) {
   // On their own transparent layer: text drawn straight onto the opaque map image gets the
   // browser's color-fringed (LCD) smoothing, which shows black letters with blue and orange edges.
   const layer = new OffscreenCanvas(v.width, v.height);
   const ctx = layer.getContext('2d');
   const em = (LABEL_POINTS * dpi) / 72;
   ctx.font = labelFont(dpi);
-  const placed = placeLabels(L, v, dpi, (t) => ({ w: ctx.measureText(t).width, h: em }));
+  const onLine = !!(s && s.label && s.label.onLine);
+  const placed = placedAhead || placeLabels(L, v, dpi, (t) => ({ w: ctx.measureText(t).width, h: em }));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
@@ -724,7 +776,12 @@ function drawLabels(mapCtx, L, v, dpi) {
     ctx.save();
     ctx.translate(lp.x, lp.y);
     ctx.rotate((lp.angle * Math.PI) / 180);
-    ctx.strokeText(lp.text, 0, 0);
+    if (onLine) {
+      // In the line: the line's own color (the index color for index contours), no halo.
+      const c = L.cls ? L.cls[lp.f] : 0;
+      const rgb = c > 0 && L.rangeColors[c - 1] ? L.rangeColors[c - 1] : s.color;
+      ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    } else ctx.strokeText(lp.text, 0, 0);
     ctx.fillText(lp.text, 0, 0);
     ctx.restore();
   }
