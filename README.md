@@ -227,7 +227,7 @@ LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  leaves out 10, because it has no contours layer.
+  is the same file, contours included (since DrawMap Phone version 57).
 
 ### Filled polygons (FILL_COLOR)
 
@@ -285,7 +285,7 @@ file, so you can change them without making it again.
 
 ### Index contours (INDEX_FIELD)
 
-A contour layer can draw its index contours bolder, as on USGS maps (Windows and web):
+A contour layer can draw its index contours bolder, as on USGS maps (Windows, web and the phone version):
 
 ```
 LAYER10_INDEX_FIELD=CONTOUR
@@ -308,7 +308,7 @@ Shape file; copy it to the web data folder so the web version need not read the 
 ### Highlighting lines by value (HIGHLIGHT)
 
 A layer with `COLOR_FIELD` or `INDEX_FIELD` can mark some of its lines with a see-through band
-under them, like a highlighter pen, for example the contours over 300 ft (Windows and web):
+under them, like a highlighter pen, for example the contours over 300 ft (Windows, web and the phone version):
 
 ```
 LAYER10_HIGHLIGHT=302+:ORANGE:Over 300 ft
