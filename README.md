@@ -36,9 +36,11 @@ the same tools as the Windows DrawMap:
   times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
   To come back to where you are in Google Maps, see
   [Copying a location from Google Maps](#copying-a-location-from-google-maps) below.
-- Launch Street View (on the **Tools** menu): opens Google Street View in a new tab at the center
-  of the map, showing the street photo nearest that point. Where there is none close by, Google
-  says so or shows its map. Like Launch Google Map, this sends only the map center to Google.
+- Launch Street View (**Tools ▾ → Show ▸ → Google ▸ → Street View**): then left-click a street on the map, and
+  Google Street View opens in a new tab at the point on the street nearest the click, showing the street
+  photo nearest that point. The tool stays on for the next click; Esc or choosing it again ends it.
+  Like Launch Google Map, this sends only that point to Google. DrawMap Phone has it too:
+  **Tools ▾ → Show → Street View**, then tap a street.
 - Find Route (when the data has a road network): the fastest route between two clicked points; each
   further click adds a leg, listed with its streets and the running total in miles. Esc removes it.
 - Measure Distance: each segment's bearing and distance, and the total distance, in feet and
