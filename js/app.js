@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=93';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=93';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=93';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=93';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=94';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=94';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=94';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=94';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=93', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=94', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -261,7 +261,7 @@ async function loadLayers(c) {
       layers: c.layers.map((lc) => ({
         name: lc.name, displayName: lc.displayName, files: lc.files,
         symbolType: lc.symbolType, symbolTypeGiven: lc.symbolTypeGiven, fill: lc.fill,
-        colorField: lc.colorField, colorRanges: lc.colorRanges, colorByValue: lc.colorByValue,
+        colorField: lc.colorField, colorRanges: lc.colorRanges, colorByValue: lc.colorByValue, indexEvery: lc.indexEvery, colorFieldKey: lc.colorFieldKey,
       })),
     }, 'load');
   } catch (err) {
@@ -398,10 +398,25 @@ function setZoom(z) {
   for (const b of [ui.route, ui.multiStop, ui.driveTime, ui.rings]) b.disabled = !(loaded && routeReady);
   recordView();
   updateHistoryButtons();
-  ui.zoomLabel.textContent = !loaded ? '' : zoomFactor >= 1
-    ? `Zoom: ${Math.round(zoomFactor).toLocaleString()}x`
-    : `Zoom: 1/${Math.round(1 / zoomFactor).toLocaleString()}x`;
+  if (loaded) computeTransform(W, H);
+  ui.zoomLabel.textContent = loaded ? zoomText() : '';
   invalidate();
+}
+
+/** The scale box text, for example 1" = 50 ft: the map scale in ground feet to one inch of screen,
+ *  measured like LABEL_SCALE, MIN_SCALE and MAX_SCALE. Needs mapScale for the current view. */
+function zoomText() {
+  const fpi = currentFeetPerInch();
+  return isFinite(fpi) ? `1" = ${scaleFeetText(fpi)} ft` : '';
+}
+
+/** Feet rounded for the zoom box: 3 significant digits from 100 ft up, whole feet from 10, one decimal below. */
+function scaleFeetText(feet) {
+  if (feet >= 100) {
+    const p = 10 ** (Math.floor(Math.log10(feet)) - 2);
+    return (Math.round(feet / p) * p).toLocaleString('en-US');
+  }
+  return feet >= 10 ? String(Math.round(feet)) : feet.toFixed(1);
 }
 
 function marginPx() { return MARGIN_MM * 96 * dpr / 25.4; }
@@ -464,7 +479,7 @@ function legendOrder() {
 
 function symbolsForWorker() {
   // rank: the layer's place in LAYER_ORDER_BOTTOM_TO_TOP (0 is drawn first, at the bottom).
-  return cfg.layers.map((lc, k) => ({ rank: cfg.drawOrder.indexOf(k), sizePx: dotPixels(k), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
+  return cfg.layers.map((lc, k) => ({ rank: cfg.drawOrder.indexOf(k), sizePx: dotPixels(k), classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr } : null }));
 }
 
@@ -519,6 +534,8 @@ function paint() {
   // Start a new background drawing if the view has changed (not while dragging: the overscan
   // margin is shown meanwhile, and the map is redrawn when the button is released).
   const target = targetView();
+  const zt = zoomText();             // The scale also changes when the window is resized.
+  if (ui.zoomLabel.textContent !== zt) ui.zoomLabel.textContent = zt;
   if (!dragging && !rotating && (!mapImage || !sameView(mapImageView, target)) && !(renderBusy && sameView(renderingView, target)) &&
       !sameView(failedView, target)) {
     startRender(target);
@@ -540,7 +557,7 @@ function paint() {
   if (!dragging) scheduleSaveLastView();
   const R = furnitureRect();
   const legendRight = drawLegend(R);
-  drawScaleBar(scaleBarRect(R), legendRight);
+  drawScaleBar(scaleBarRect(R, legendRight), legendRight);
   drawNorthArrow(R);
   drawMapTip();               // MapTips: on top of everything, upright.
 }
@@ -561,14 +578,18 @@ function furnitureRect() {
   return r.right > r.left && r.bottom > r.top ? r : { left: 0, top: 0, right: W, bottom: H };
 }
 
-/** R made narrower so the scale bar stays left of the zoom box when they are at the same height. */
-function scaleBarRect(R) {
+/** R made narrower so the scale bar stays left of the zoom box when they are at the same height;
+ *  when that leaves too little room right of the legend (legendRight), R ends above the zoom box instead. */
+function scaleBarRect(R, legendRight = 0) {
   const el = ui.zoomLabel;
   if (!el.textContent || !el.offsetWidth) return R;
-  const left = el.offsetLeft * dpr, top = el.offsetTop * dpr;
-  if (R.bottom <= top - 4 * dpr || R.right <= left) return R;
-  return { ...R, right: Math.max(R.left + 1, left - 4 * dpr) };
+  const left = el.offsetLeft * dpr, top = el.offsetTop * dpr, gap = 4 * dpr;
+  if (R.bottom <= top - gap || R.right <= left) return R;
+  const right = Math.max(R.left + 1, left - gap);
+  if (right - Math.max(R.left, legendRight) < SCALEBAR_ROOM_MM * 96 * dpr / 25.4) return { ...R, bottom: Math.max(R.top + 1, top - gap) };
+  return { ...R, right };
 }
+const SCALEBAR_ROOM_MM = 45;   // Room the scale bar needs beside the zoom box (its longest bar is SCALEBAR_MAX_MM).
 
 function startRender(v) {
   if (renderBusy) return;
@@ -1351,9 +1372,10 @@ function drawLegend(R) {
     const list = [{ ...row, label: `${row.label} (${lc.colorField})`, hasSymbol: false, h: textH + 2 * dpr }];
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
     for (const g of lc.colorRanges) {
-      list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: cssColor(g.color, lc.fillOpacity) } : { color: cssColor(g.color) }) });
+      list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: cssColor(g.color, lc.fillOpacity) } : { color: cssColor(g.color) }),
+        ...(g.sizeMm > 0 ? { lineW: Math.max(1, g.sizeMm * 96 * dpr / 25.4) } : {}) });
     }
-    if (data.layers[k].classCounts[0] > 0) list.push({ ...row, first: false, label: 'other' });
+    if (data.layers[k].classCounts[0] > 0) list.push({ ...row, first: false, label: lc.otherLabel || 'other' });
     return list;
   });
   const textW = Math.max(...rows.map((r) => ctx.measureText(r.label).width));
@@ -1409,7 +1431,7 @@ function drawLegend(R) {
       ctx.lineWidth = r.size;
       ctx.strokeRect(cx - s / 2, cy - s / 2, s, s);
     } else if (r.isLine) {
-      ctx.lineWidth = r.size;
+      ctx.lineWidth = r.lineW || r.size;   // lineW: INDEX_SIZE_MM.
       ctx.lineCap = 'butt';
       ctx.beginPath();
       ctx.moveTo(x0 + sx, cy);
@@ -1829,7 +1851,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=93', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=94', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3978,7 +4000,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=93');
+    const m = await import('./testhooks.js?v=94');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }

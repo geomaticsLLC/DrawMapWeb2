@@ -1,21 +1,26 @@
 [
     {
-        "name":  "Biddeford_2ft_Contours_Simplified_3ft.dbf",
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft_Integer.colors",
         "kind":  "file",
-        "size":  5837426
+        "size":  584527
     },
     {
-        "name":  "Biddeford_2ft_Contours_Simplified_3ft.prj",
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft_Integer.dbf",
+        "kind":  "file",
+        "size":  1167538
+    },
+    {
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft_Integer.prj",
         "kind":  "file",
         "size":  505
     },
     {
-        "name":  "Biddeford_2ft_Contours_Simplified_3ft.shp",
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft_Integer.shp",
         "kind":  "file",
         "size":  67920172
     },
     {
-        "name":  "Biddeford_2ft_Contours_Simplified_3ft.shx",
+        "name":  "Biddeford_2ft_Contours_Simplified_3ft_Integer.shx",
         "kind":  "file",
         "size":  2335044
     },
@@ -92,7 +97,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  4361
+        "size":  4497
     },
     {
         "name":  "General_Zones.dbf",

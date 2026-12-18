@@ -7,8 +7,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=93';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=93';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=94';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=94';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -193,6 +193,7 @@ async function loadLayer(lc, box, whole, progress) {
   else if (LINE_TYPES.includes(shapeType)) L.isLine = true;
   else throw new Error(`Shape type ${shapeName} is not supported (point, line and polygon files only).`);
   L.isPolygon = [5, 15, 25].includes(shapeType);
+  if (lc.indexEvery > 0 && (!L.isLine || L.isPolygon)) throw new Error(`${lc.name}_INDEX_FIELD can only be used for a line layer (this is a ${shapeName} layer).`);
   if (lc.fill && !L.isPolygon) throw new Error(`${lc.name}_FILL_COLOR can only be used for a polygon layer (this is a ${shapeName} layer).`);
 
   // Symbol type: default by shape type; LINE only for line/polygon layers and vice versa.
@@ -314,12 +315,12 @@ async function loadLayer(lc, box, whole, progress) {
  * DrawMap writes (laid out like the names file), or from the .DBF.
  */
 async function colorFeatures(L, lc) {
-  if (!L.dbf) throw new Error(`The .DBF file was not found beside the Shape file (${lc.name}_COLOR_FIELD).`);
+  if (!L.dbf) throw new Error(`The .DBF file was not found beside the Shape file (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
   const src = openSource(L.dbf);
   if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
   const hd = L.dbfHeader;
   const field = hd.fields.find((x) => x.name.toUpperCase() === lc.colorField.toUpperCase());
-  if (!field) throw new Error(`The .DBF file has no field "${lc.colorField}" (${lc.name}_COLOR_FIELD).`);
+  if (!field) throw new Error(`The .DBF file has no field "${lc.colorField}" (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
   const recs = L.isLine ? L.featRec : L.rec, n = recs.length;
   const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
   for (let i = 0; i < n; i++) if (recs[i] <= hd.numRecords) featOf[recs[i]] = i;
@@ -339,6 +340,11 @@ async function colorFeatures(L, lc) {
   }
   const list = lc.colorRanges, known = new Map();
   const classOf = (t, number) => {
+    if (lc.indexEvery > 0) {                // INDEX_EVERY: 1 for a whole multiple (an index contour), else 0.
+      if (Number.isNaN(number)) return 0;
+      const q = number / lc.indexEvery;
+      return Math.abs(q - Math.round(q)) <= 1e-6 ? 1 : 0;
+    }
     const key = lc.colorByValue ? normalizeValue(t) : '';
     return list.findIndex((g) => (lc.colorByValue ? g.value === key || g.number === number : number >= g.lo && number < g.hi)) + 1;
   };
@@ -356,7 +362,7 @@ async function colorFeatures(L, lc) {
     cls[i] = c;
     start[c + 1]++;
   }
-  if (n > 0 && !anyNumber && !lc.colorByValue) throw new Error(`The field "${lc.colorField}" has no numbers to color by (${lc.name}_COLOR_FIELD).`);
+  if (n > 0 && !anyNumber && !lc.colorByValue) throw new Error(`The field "${lc.colorField}" has no numbers to ${lc.indexEvery > 0 ? 'find index contours by' : 'color by'} (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
   L.classCounts = start.slice(1);
   for (let k = 1; k < start.length; k++) start[k] += start[k - 1];
   const next = start.slice(), order = new Int32Array(n);
@@ -488,7 +494,7 @@ function drawMap(v, symbols, background) {
     if (L.isPolygon && (s.fill || L.cls)) fillPolygons(ctx, L, v, s.fill, s.fillOpacity);   // Under the outlines.
     if (L.isLine && L.cls && !L.isPolygon) {                  // COLOR_FIELD: one range or value after the other.
       for (let c = 0; c + 1 < L.classStart.length; c++) {
-        if (L.classStart[c + 1] > L.classStart[c]) drawLines(ctx, L, v, s.sizePx, c === 0 ? s.color : L.rangeColors[c - 1], L.classStart[c], L.classStart[c + 1]);
+        if (L.classStart[c + 1] > L.classStart[c]) drawLines(ctx, L, v, (c > 0 && s.classPx && s.classPx[c - 1]) || s.sizePx, c === 0 ? s.color : L.rangeColors[c - 1], L.classStart[c], L.classStart[c + 1]);
       }
     } else if (L.isLine) drawLines(ctx, L, v, s.sizePx, s.color);
     else stampPoints(ctx, L, v, s.sizePx, s.color, L.symbolType);

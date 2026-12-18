@@ -19,6 +19,11 @@
 //   LAYERn_COLOR_VALUES    Single values, text or numbers, with their colors and (optional) names for
 //                          the legend, e.g. D:BLUE:Democrat, R:RED:Republican.  Capitals do not count.
 //                          A value or name with , ; or : goes in double quotes; "" is the blank value.
+//   LAYERn_INDEX_FIELD     Line layers: draw index contours bolder, e.g. CONTOUR.  A line whose value
+//                          is a whole multiple of INDEX_EVERY is an index contour.  Not with COLOR_FIELD.
+//   LAYERn_INDEX_EVERY     The index interval in the field's units, e.g. 10 (needed with INDEX_FIELD).
+//   LAYERn_INDEX_SIZE_MM   Line width of the index contours in millimeters (default: twice SYMBOL_SIZE_MM).
+//   LAYERn_INDEX_COLOR     Color of the index contours (default: SYMBOL_COLOR).
 //   LAYERn_FILL_COLOR      Polygon layers: fill color, written the same way (default: no fill).
 //                          The outline is still drawn on top in SYMBOL_COLOR; holes stay empty.
 //   LAYERn_FILL_OPACITY    Opacity of the fill in percent, 0 to 100 (default 100 = solid).
@@ -101,7 +106,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -489,6 +494,48 @@ function readLayer(n, value, errors) {
     layer.colorByValue = true;
   }
   if (colorFields.length === 1) layer.colorField = colorFields[0];
+
+  // LAYERn_INDEX_FIELD, INDEX_EVERY, INDEX_SIZE_MM, INDEX_COLOR: index contours, drawn bolder.  They use
+  // the COLOR_FIELD machinery with one class, the index contours (checked when the layer is loaded).
+  layer.indexEvery = 0;
+  layer.colorFieldKey = '_COLOR_FIELD';
+  layer.otherLabel = 'other';
+  const indexFields = fieldList('_INDEX_FIELD'), everyText = value(`${key}_INDEX_EVERY`);
+  const indexSize = value(`${key}_INDEX_SIZE_MM`), indexColor = value(`${key}_INDEX_COLOR`);
+  if (indexFields.length === 0) {
+    for (const other of ['_INDEX_EVERY', '_INDEX_SIZE_MM', '_INDEX_COLOR']) {
+      if (value(key + other).length > 0) errors.push(`${key}${other} needs ${key}_INDEX_FIELD.`);
+    }
+  } else if (indexFields.length > 1) {
+    errors.push(`${key}_INDEX_FIELD must be one field.`);
+  } else if (colorFieldGiven) {
+    errors.push(`${key} can have ${key}_COLOR_FIELD or ${key}_INDEX_FIELD, not both.`);
+  } else {
+    const isNum = (s) => /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s);
+    let every = 0;
+    if (everyText.length === 0) errors.push(`${key}_INDEX_FIELD needs ${key}_INDEX_EVERY, e.g. 10.`);
+    else if (!isNum(everyText) || !(parseFloat(everyText) > 0) || !Number.isFinite(parseFloat(everyText))) errors.push(`${key}_INDEX_EVERY must be a number greater than 0 (found "${everyText}").`);
+    else every = parseFloat(everyText);
+    const index = { lo: -Infinity, hi: Infinity, color: layer.color, sizeMm: layer.symbolSizeMm * 2, label: '' };
+    if (indexSize.length > 0) {
+      const mm = isNum(indexSize) ? parseFloat(indexSize) : NaN;
+      if (!(mm > 0 && mm <= 50)) errors.push(`${key}_INDEX_SIZE_MM must be a number greater than 0 and at most 50 (found "${indexSize}").`);
+      else index.sizeMm = mm;
+    }
+    if (indexColor.length > 0) {
+      const rgb = parseColor(indexColor);
+      if (rgb) index.color = rgb;
+      else errors.push(`${key}_INDEX_COLOR must be a color name, #RRGGBB, or R,G,B (found "${indexColor}").`);
+    }
+    if (every > 0) {
+      index.label = `index (every ${every})`;
+      layer.colorField = indexFields[0];
+      layer.colorFieldKey = '_INDEX_FIELD';
+      layer.colorRanges = [index];
+      layer.indexEvery = every;
+      layer.otherLabel = 'intermediate';
+    }
+  }
 
   // LAYERn_FILL_COLOR and LAYERn_FILL_OPACITY (polygon layers; checked when the layer is loaded).
   layer.fill = null;

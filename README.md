@@ -56,6 +56,10 @@ the same tools as the Windows DrawMap:
   `43.657012, -70.258134` (ready to paste into Go to Lat Lon or Google Maps), the spot gets the
   pale yellow dot and the tool turns off. Esc or choosing it again cancels it.
 - a scale bar and a north arrow
+- the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
+  inch of screen, in the legend's colors (see-through white with a thin gray border). The scale is
+  measured like `LABEL_SCALE`, `MIN_SCALE` and `MAX_SCALE`, so it shows the number to use for
+  them. It changes with every zoom, and also when the window is resized
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the
   choice is remembered in this browser (like the bookmarks) for each data folder. The legend
   lists the layers in the reverse order they are drawn: the layer on top of the Legend list is
@@ -263,6 +267,39 @@ The Windows version writes the field's values to a small file, `<shape name>.col
 Shape file. Copy it to the data folder with the Shape files, and the web versions read it instead
 of the whole .DBF file. Without it they read the .DBF file. The values' colors, names and ranges are not in the
 file, so you can change them without making it again.
+
+### Index contours (INDEX_FIELD)
+
+A contour layer can draw its index contours bolder, as on USGS maps (Windows and web):
+
+```
+LAYER10_INDEX_FIELD=CONTOUR
+LAYER10_INDEX_EVERY=10
+LAYER10_INDEX_SIZE_MM=0.6
+LAYER10_INDEX_COLOR=BROWN
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_INDEX_FIELD` | The elevation field. Line layers only; not together with `COLOR_FIELD`. |
+| `LAYERn_INDEX_EVERY` | A line whose value is a whole multiple of this number is an index contour (needed with `INDEX_FIELD`). With 2 ft contours, 10 makes every 5th line an index contour. |
+| `LAYERn_INDEX_SIZE_MM` | Line width of the index contours in millimeters (default: twice `SYMBOL_SIZE_MM`). |
+| `LAYERn_INDEX_COLOR` | Color of the index contours (default: `SYMBOL_COLOR`). |
+
+The legend lists **index (every 10)** and **intermediate** under the layer's name. Like
+`COLOR_FIELD`, the Windows version writes the field's values to `<shape name>.colors` beside the
+Shape file; copy it to the web data folder so the web version need not read the whole .DBF file.
+
+Contour files from ArcGIS often store the elevation with decimals, for example `12.00000`. The
+Windows program can rewrite such a field as whole numbers, which also shrinks the .DBF file
+(the Biddeford contours: 5.8 MB to 1.2 MB):
+
+```
+DrawMapPC2.exe /dbfinteger input.shp output.shp CONTOUR
+```
+
+It writes `output.dbf` and copies the `.shp`, `.shx`, `.prj` and `.cpg`; the input is not changed.
+Nothing is written if any value is not a whole number. `output_dbfinteger.txt` lists only counts.
 
 ### Labels along lines (LABEL_FIELDS)
 
