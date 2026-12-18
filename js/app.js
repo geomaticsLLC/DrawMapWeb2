@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=99';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=99';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=99';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=99';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=100';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=100';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=100';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=100';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=99', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=100', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1358,6 +1358,8 @@ function setLegendFolded(folded) {
 }
 
 const LEGEND_TITLE = 'LEGEND';
+const LEGEND_ROW_SCALE = 0.8;           // A legend row is this much of the text's line height (as DrawMapPC2's LegendRowScale).
+const LEGEND_FONT_SCALE = 0.8;           // The legend's text is a little smaller than the rest (as DrawMapPC2), so its rows are closer.
 function drawLegend(R) {
   legendRows = cfg ? cfg.layers.map(() => null) : [];
   legendTitleRect = null;
@@ -1366,9 +1368,9 @@ function drawLegend(R) {
   const pxPerMm = 96 * dpr / 25.4;
   const margin = 4 * pxPerMm, pad = 4 * dpr, gap = 6 * dpr;
   const sampleW = 8 * pxPerMm;
-  ctx.font = uiFont();
+  ctx.font = uiFont(LEGEND_FONT_SCALE);
   ctx.textBaseline = 'middle';
-  const textH = 15 * dpr;
+  const textH = 15 * dpr * LEGEND_FONT_SCALE;
   const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
     const lc = cfg.layers[k];
     const size = dotPixels(k);
@@ -1378,10 +1380,10 @@ function drawLegend(R) {
       size, color: cssColor(lc.color), isLine: data.layers[k].isLine,
       polygon: /^POLYGON/.test(data.layers[k].shapeType), symbol: data.layers[k].symbolType,
       fill: lc.fill ? cssColor(lc.fill, lc.fillOpacity) : null,
-      h: Math.max(textH, Math.min(size, 3 * textH)) + 2 * dpr,
+      h: Math.max(textH * LEGEND_ROW_SCALE, Math.min(size, 3 * textH)) + 1 * dpr,
     };
     if (!lc.colorField) return [row];
-    const list = [{ ...row, label: `${row.label} (${lc.colorField})`, hasSymbol: false, h: textH + 2 * dpr }];
+    const list = [{ ...row, label: `${row.label} (${lc.colorField})`, hasSymbol: false, h: textH * LEGEND_ROW_SCALE + 1 * dpr }];
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
     for (const g of lc.colorRanges) {
       list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: cssColor(g.color, lc.fillOpacity) } : { color: cssColor(g.color) }),
@@ -1395,9 +1397,9 @@ function drawLegend(R) {
     return list;
   });
   const textW = Math.max(...rows.map((r) => ctx.measureText(r.label).width));
-  ctx.font = uiFont(1, true);
+  ctx.font = uiFont(LEGEND_FONT_SCALE, true);
   const titleW = ctx.measureText(LEGEND_TITLE).width, titleH = textH + 4 * dpr;
-  ctx.font = uiFont();
+  ctx.font = uiFont(LEGEND_FONT_SCALE);
   const checkW = Math.max(9 * dpr, Math.round(textH * 0.75));
   const tipW = cfg.layers.some((_, k) => hasMapTip(k)) ? checkW + gap : 0;   // The column of MapTip bubbles.
   const sx = pad + checkW + gap + tipW;   // Symbol sample, right of the check box (and the MapTip bubble).
@@ -1412,13 +1414,13 @@ function drawLegend(R) {
   ctx.strokeStyle = 'rgba(0,0,0,0.35)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.round(boxW) - 1, Math.round(boxH) - 1);
-  ctx.font = uiFont(1, true);
+  ctx.font = uiFont(LEGEND_FONT_SCALE, true);
   ctx.fillStyle = '#000';
   ctx.fillText(LEGEND_TITLE, x0 + (boxW - titleW) / 2, y0 + pad + titleH / 2);
   legendTitleRect = { x: x0, y: y0, w: boxW, h: pad + titleH };
   drawFoldArrow(x0 + pad, y0 + pad + titleH / 2, arrowW, legendFolded);
   ctx.fillStyle = '#000';
-  ctx.font = uiFont();
+  ctx.font = uiFont(LEGEND_FONT_SCALE);
   let y = y0 + pad + titleH;
   shown.forEach((r) => {
     const cx = x0 + sx + sampleW / 2, cy = y + r.h / 2;
@@ -1439,7 +1441,7 @@ function drawLegend(R) {
     if (!r.hasSymbol) {
       // The first row of a layer with COLOR_FIELD: only its name.
     } else if (r.polygon) {
-      const s = Math.min(sampleW, textH) * 0.8;
+      const s = Math.min(sampleW, textH * LEGEND_ROW_SCALE) * 0.8;
       if (r.fill) {
         ctx.fillStyle = r.fill;
         ctx.fillRect(cx - s / 2, cy - s / 2, s, s);
@@ -1882,7 +1884,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=99', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=100', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -4487,7 +4489,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=99');
+    const m = await import('./testhooks.js?v=100');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
