@@ -259,6 +259,7 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 }
 .subWrap.open > .subMenu { display: block; }
 .subWrap.open > button.subHead { background: #e3eefa; }
+.subMenu.toLeft { left: auto; right: 100%; }   /* No room on the right: open to the left (app.js). */
 
 /* The window of a Show, Route or Google tool. */
 #showPanel { width: 460px; }
@@ -266,7 +267,11 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #showText { margin: 0; padding: 6px 10px; min-height: 60px; max-height: 260px; overflow: auto; font: inherit; white-space: pre-wrap; user-select: text; }
 #showText:empty { display: none; }
 #showPanel .mkButtons { justify-content: flex-end; }
-#showExtra[hidden] { display: none; }
+#showExtra[hidden], #showExtra2[hidden] { display: none; }
+/* Distance, the Profile button: the elevation profile (the chart is drawn into the canvas). */
+#profilePanel { width: 640px; }
+#profileInfo { padding: 6px 10px; white-space: pre-line; }
+#profileCanvas { display: block; width: 100%; height: 220px; touch-action: none; cursor: crosshair; border-top: 1px solid #ccc; }
 #ringsDlg label { display: block; }
 #bmPanel { width: 360px; }
 /* Rotate: below the north arrow (placed by app.js), with the degrees box under it. */

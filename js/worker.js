@@ -4,11 +4,12 @@
 //   render   draw the map for a view into an image (LAYER1 on top)
 //   nearest  the feature drawn nearest a screen position (ID button)
 //   record   one DBF record (ID button)
+//   profile  where a drawn line crosses the contours (Distance, the Profile button)
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=97';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=97';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=98';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=98';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -26,6 +27,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'record') await record(m);
     else if (m.type === 'mapTip') await mapTip(m);
     else if (m.type === 'countBox') await countBox(m);
+    else if (m.type === 'profile') profile(m);
     else if (m.type === 'lookupBuild') await lookupBuild(m);
     else if (m.type === 'lookupFind') lookupFind(m);
     else if (m.type === 'lookupFeatures') lookupFeatures(m);
@@ -168,6 +170,7 @@ async function load(m) {
       vertexCount: L.isLine ? L.coords.length / 2 : L.rec.length,
       utmZone: L.utmZone, hasDbf: !!L.dbf,
       colorSource: L.colorSource || '', classCounts: L.classCounts || null,
+      hasValues: !!(L.isLine && !L.isPolygon && L.featValue),
     })),
   });
 }
@@ -353,8 +356,15 @@ async function colorFeatures(L, lc) {
   const hlList = lc.highlight || [], hl = hlList.length ? new Uint8Array(n) : null, hlKnown = new Map();
   const hlStart = new Array(hlList.length + 2).fill(0);
   let anyNumber = false;
+  // INDEX_FIELD: each line's value (its elevation, for the elevation profile); NaN for none.
+  const vals = lc.indexEvery > 0 ? new Float64Array(n) : null, valKnown = new Map();
   for (let i = 0; i < n; i++) {
     const t = texts[i] || '';
+    if (vals) {
+      let x = valKnown.get(t);
+      if (x === undefined) { x = numberOf(t); valKnown.set(t, x); }
+      vals[i] = x;
+    }
     let c = known.get(t);
     if (c === undefined) {
       const number = numberOf(t);
@@ -380,6 +390,7 @@ async function colorFeatures(L, lc) {
   for (let k = 1; k < start.length; k++) start[k] += start[k - 1];
   const next = start.slice(), order = new Int32Array(n);
   for (let i = 0; i < n; i++) order[next[cls[i]]++] = i;
+  L.featValue = vals;
   L.cls = cls;
   L.drawOrder = order;
   L.classStart = start;
@@ -1795,6 +1806,60 @@ async function idTest(m) {
     });
   }
   self.postMessage({ type: 'idTestResult', id: m.id, results: out });
+}
+
+// ======================================================================================
+// profile (Distance, the Profile button; as DrawMapPC2's MainForm.Profile.vb ProfileCrossings):
+// where the drawn line m.path ([lon, lat, lon, lat, ...]) crosses the lines of layer m.k (a layer
+// with INDEX_FIELD, whose value is each line's elevation), in order along the line.  m.segFeet
+// holds each drawn segment's length in feet (geodetic, as the Distance window measures it).
+// Replies {points: [{dist, elev, lon, lat, isIndex}]}: dist in feet along the line.
+function profile(m) {
+  const L = layers[m.k], path = m.path, result = [];
+  if (!L || !L.featValue) throw new Error('The layer has no contour values.');
+  const nSeg = path.length / 2 - 1, nf = L.featRec.length, C = L.coords;
+  let start = 0;
+  for (let s = 0; s < nSeg; s++) {
+    const aX = path[2 * s], aY = path[2 * s + 1], bX = path[2 * s + 2], bY = path[2 * s + 3];
+    const segFeet = m.segFeet[s], lastSeg = s === nSeg - 1;
+    const kx = Math.cos((aY + bY) / 2 * Math.PI / 180);      // Lon degrees to the length of Lat degrees here.
+    const minX = Math.min(aX, bX), maxX = Math.max(aX, bX), minY = Math.min(aY, bY), maxY = Math.max(aY, bY);
+    const ax = aX * kx, ay = aY, dx = (bX - aX) * kx, dy = bY - aY;
+    for (let f = 0; f < nf; f++) {
+      const elev = L.featValue[f];
+      if (Number.isNaN(elev)) continue;
+      const b = 4 * f;
+      if (L.featBox[b + 2] < minX || L.featBox[b] > maxX || L.featBox[b + 3] < minY || L.featBox[b + 1] > maxY) continue;
+      const isIndex = L.cls[f] === 1;
+      for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+        const p0 = L.partStart[p], p1 = L.partStart[p + 1], len = p1 - p0;
+        const closed = len > 2 && C[2 * p0] === C[2 * (p1 - 1)] && C[2 * p0 + 1] === C[2 * (p1 - 1) + 1];
+        for (let q = p0; q < p1 - 1; q++) {
+          const x0 = C[2 * q], y0 = C[2 * q + 1], x1 = C[2 * q + 2], y1 = C[2 * q + 3];
+          if (Math.max(x0, x1) < minX || Math.min(x0, x1) > maxX || Math.max(y0, y1) < minY || Math.min(y0, y1) > maxY) continue;
+          const ex = (x1 - x0) * kx, ey = y1 - y0;
+          const den = dx * ey - dy * ex;
+          if (den === 0) continue;                               // Parallel.
+          const wx = x0 * kx - ax, wy = y0 - ay;
+          const t = (wx * ey - wy * ex) / den;                   // Along the drawn segment.
+          const u = (wx * dy - wy * dx) / den;                   // Along the contour's segment.
+          if (t < 0 || t > 1 || (t === 1 && !lastSeg)) continue;                    // A joint of the drawn line counts once.
+          if (u < 0 || u > 1 || (u === 1 && (closed || q < p1 - 2))) continue;      // A contour vertex counts once.
+          result.push({ dist: start + t * segFeet, elev, isIndex, lon: aX + t * (bX - aX), lat: aY + t * (bY - aY) });
+        }
+      }
+    }
+    start += segFeet;
+  }
+  result.sort((p, q) => p.dist - q.dist);
+  // The same contour value at the same place twice (two contour pieces that meet there): once.
+  const kept = [];
+  for (const p of result) {
+    const last = kept[kept.length - 1];
+    if (last && Math.abs(last.dist - p.dist) < 0.01 && last.elev === p.elev) continue;
+    kept.push(p);
+  }
+  self.postMessage({ type: 'profileResult', id: m.id, points: kept });
 }
 
 // ======================================================================================

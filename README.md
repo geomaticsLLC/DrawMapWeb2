@@ -13,7 +13,7 @@ the same tools as the Windows DrawMap:
   still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
 - MapTips: rest the mouse on a road or point of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
-  **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
+  **Tools ▾ → Show ▸ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
 - Find Street (on the **Tools** menu): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
@@ -31,7 +31,7 @@ the same tools as the Windows DrawMap:
 - Manage Markups (on the **Tools** menu): your own points and lines, each with a text, drawn on the
   map in magenta. Click one in the list to go back to it at the scale it was made at (see
   [Manage Markups](#manage-markups-your-own-points-and-lines) below).
-- Launch Google Map (on the **Tools** menu): opens Google Maps in a new tab at the center of the map, at
+- Launch Google Map (**Tools ▾ → Show ▸ → Google ▸ → Map**): opens Google Maps in a new tab at the center of the map, at
   about the same scale. Google uses whole zoom levels only, so its scale is within about 1.4
   times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
   To come back to where you are in Google Maps, see
@@ -44,6 +44,13 @@ the same tools as the Windows DrawMap:
 - Measure Distance: each segment's bearing and distance, and the total distance, in feet and
   miles; for example `Segment 1, N 45.7388 E, 1,089 ft (0.21 mi.)`. The bearing is a quadrant
   bearing on the ellipsoid: N or S, a space, degrees with four decimals, a space, then E or W
+- Elevation profile: with a contour layer (one with `LAYERn_INDEX_FIELD`, see
+  [Index contours](#index-contours-index_field)), the Distance window has a **Profile** button. It
+  shows the heights along the line as a chart, read where the line crosses the contours, with the
+  lowest and highest point, the climb, the descent and the steepest slope (over 20 ft or more).
+  Moving the mouse over the chart shows the height there and a red dot on the map line; where the
+  same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
+  Save CSV downloads the points (distance, elevation, Lat, Lon). Not on the phone yet.
 - Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
@@ -83,15 +90,15 @@ the same tools as the Windows DrawMap:
   (Full Extent shows the whole map)
 
 The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&gt;, Window, Drag,
-**Tools ▾** and Open Folder. The **Tools ▾** list has five groups, separated by lines:
+**Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
 
 1. Shortcuts…
-2. ID, MapTips ▸ (only when a layer has `LAYERn_MAPTIP`)
+2. ID, Distance
 3. Find ▸, Show ▸, Route ▸
 4. Bookmarks…, Markups…
-5. Google ▸ (Map, Street View)
 
-**Show ▸** has three groups, separated by lines: Lat-Lon and Distance; Area by polygon, Area within
+**Show ▸** has three groups, separated by lines: MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Lat-Lon
+and Google ▸ (Map, Street View); Area by polygon, Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
@@ -417,7 +424,7 @@ The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
   legend show no MapTips.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
-- **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+- **Tools ▾ → Show ▸ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
   **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
 - The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
   (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local
