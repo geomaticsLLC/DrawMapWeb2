@@ -39,6 +39,9 @@ the same tools as the Windows DrawMap:
 - Launch Street View (**Tools ▾ → Show ▸ → Google ▸ → Street View**): then left-click a street on the map, and
   Google Street View opens in a new tab at the point on the street nearest the click, showing the street
   photo nearest that point. The tool stays on for the next click; Esc or choosing it again ends it.
+  Some browsers (Safari) hold the new tab back, because finding the street takes a moment after
+  the click; then the Street View window shows an **Open Street View** button, and clicking it opens
+  Street View there.
   Like Launch Google Map, this sends only that point to Google. DrawMap Phone has it too:
   **Tools ▾ → Show → Street View**, then tap a street.
 - Find Route (when the data has a road network): the fastest route between two clicked points; each

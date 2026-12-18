@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=98';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=98';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=98';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=98';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=99';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=99';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=99';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=99';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=98', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=99', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1882,7 +1882,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=98', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=99', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -4342,6 +4342,11 @@ ui.google.onclick = () => {
  * any line layer) drawn within STREET_VIEW_PX screen pixels of the click.  Where there is none, a
  * warning shows in the middle of the window for five seconds and nothing opens.  The tool stays on;
  * Esc, choosing it again, another tool, or Cancel in the warning ends it.
+ *
+ * Finding the street takes a moment (the worker), and some browsers (Safari) then block the new tab
+ * as a pop-up, because it no longer follows the click at once.  window.open returns null when it is
+ * blocked; the Street View window's Open Street View button then holds the place, and its own click
+ * opens it (as DrawMap Phone).
  */
 const STREET_VIEW_PX = 10;
 const STREET_VIEW_HINT = 'Left-click a street on the map to open Google Street View there, in a new tab.  ' +
@@ -4349,13 +4354,43 @@ const STREET_VIEW_HINT = 'Left-click a street on the map to open Google Street V
 function streetViewUrl(lat, lon) {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}`;
 }
+let streetViewPending = null;          // Blocked: {url, text} for the Open Street View button, or null.
 function setStreetViewMode(on) {
   streetViewMode = on;
   ui.streetView.setAttribute('aria-pressed', String(on));
   streetViewCount = 0;
-  if (on) openShowWin('street', 'Street View', STREET_VIEW_HINT);
+  if (on) openShowWin('street', 'Street View', STREET_VIEW_HINT, { label: 'Open Street View', onclick: openPendingStreetView });
   else closeShowWin('street');
+  setStreetViewPending(null);
   setCursor();
+}
+/** Open Street View in a new tab; false when the browser blocked it. */
+function openStreetView(url) {
+  const w = window.open(url, '_blank');
+  if (!w) return false;
+  try { w.opener = null; } catch { /* Another site's window. */ }
+  return true;
+}
+/** The Open Street View button of the Street View window: shown only while a blocked place waits. */
+function setStreetViewPending(p) {
+  streetViewPending = p;
+  if (showWin && showWin.kind === 'street') $('showExtra').hidden = !p;
+}
+function addStreetViewLine(line) {
+  const t = $('showText');
+  setShowText(t.textContent + (t.textContent ? '\n' : '') + line);
+}
+function openPendingStreetView() {
+  const p = streetViewPending;
+  if (!p) return;
+  setStreetViewPending(null);
+  if (openStreetView(p.url)) {
+    streetViewCount++;
+    addStreetViewLine(`${streetViewCount}.  Opened at  ${p.text}`);
+    setStatus(`Street View opened at  ${p.text}`);
+  } else {
+    showMessage('Street View', `This browser does not allow DrawMap to open a new tab.  Allow pop-ups for this site in the browser's settings, or open Google Maps at  ${p.text}`);
+  }
 }
 /** The layers searched for a street: line layers with Find Street or Find Address, else every line layer. */
 function streetLayers() {
@@ -4386,11 +4421,17 @@ async function streetViewClick(p) {
     return;
   }
   const ll = screenToLatLon({ x: sel.spotX, y: sel.spotY });
-  window.open(streetViewUrl(ll.lat, ll.lon), '_blank', 'noopener');
-  streetViewCount++;
-  const t = $('showText');
-  setShowText(t.textContent + (t.textContent ? '\n' : '') + `${streetViewCount}.  Opened at  ${latLonText(ll.lat, ll.lon)}`);
-  setStatus(`Street View opened at  ${latLonText(ll.lat, ll.lon)}`);
+  const url = streetViewUrl(ll.lat, ll.lon), text = latLonText(ll.lat, ll.lon);
+  if (openStreetView(url)) {
+    setStreetViewPending(null);
+    streetViewCount++;
+    addStreetViewLine(`${streetViewCount}.  Opened at  ${text}`);
+    setStatus(`Street View opened at  ${text}`);
+  } else {
+    setStreetViewPending({ url, text });
+    addStreetViewLine(`The browser held the new tab back:  press Open Street View to open it at  ${text}`);
+    setStatus(`The browser held Street View back:  press Open Street View in the Street View window`);
+  }
 }
 ui.streetView.onclick = () => {
   closeToolsMenu();
@@ -4446,7 +4487,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=98');
+    const m = await import('./testhooks.js?v=99');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
