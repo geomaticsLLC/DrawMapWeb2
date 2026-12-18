@@ -65,6 +65,11 @@ the same tools as the Windows DrawMap:
   lists the layers in the reverse order they are drawn: the layer on top of the Legend list is
   drawn last, topmost, and the layer at the bottom of the Legend list is drawn first, bottommost
   (see [Drawing order](#drawing-order-layer_order_bottom_to_top) below)
+- layers reordered by dragging in the legend: hold a layer's row and move it up or down; a black
+  line shows where it will go, and the layer moves there when you let go (a click without
+  moving still turns it off or on). The order is remembered in this browser (in Windows: in
+  `DrawMap_LayerOrder.txt` in `WORKING_FOLDER`) until the CFG's `LAYER_ORDER_BOTTOM_TO_TOP` changes;
+  the `O` key puts the layers back in the CFG's order (on the phone: drag them back)
 - the version number, in the status bar when you press `V` (for example `DrawMap version 84`): it is
   the `?v=N` the page was loaded with, so it shows which release this browser is running
   (the Windows DrawMap shows the date it was built instead, for example `2026-12-15`)
@@ -117,6 +122,7 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 | `I` | ID |
 | `T` | MapTips: all on, or all off when any is on |
 | `L` | Hide or show the legend |
+| `O` | Layers back in the CFG's order (after dragging them in the legend) |
 | `B` | Bookmarks… |
 | `M` | Markups… |
 | `Esc` | End the tool in use |
@@ -211,6 +217,8 @@ LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
   skipped, and a number listed twice counts once; anything that is not a layer number is an error.
 - Without the line the highest-numbered layer is drawn first, so LAYER1 is on top and the legend
   lists LAYER1 first.
+- You can also drag a layer up or down in the legend; that order is kept in the browser until
+  this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
   leaves out 10, because it has no contours layer.
 
@@ -300,6 +308,12 @@ DrawMapPC2.exe /dbfinteger input.shp output.shp CONTOUR
 
 It writes `output.dbf` and copies the `.shp`, `.shx`, `.prj` and `.cpg`; the input is not changed.
 Nothing is written if any value is not a whole number. `output_dbfinteger.txt` lists only counts.
+
+To make a big Shape file smaller, `DrawMapPC2.exe /simplify input.shp output.shp 3ft` drops
+vertices that change the outline by less than the tolerance (Douglas-Peucker). Where neighboring
+polygons, or lines that meet, share vertices, each shared vertex is kept in both or dropped in
+both, so no gaps or overlaps open between them. The Biddeford 2 ft contours went from 190 MB to
+68 MB at 3ft.
 
 ### Labels along lines (LABEL_FIELDS)
 

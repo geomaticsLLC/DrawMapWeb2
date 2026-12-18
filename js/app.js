@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=94';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=94';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=94';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=94';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=95';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=95';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=95';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=95';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=94', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=95', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -152,6 +152,9 @@ let legendRows = [];                  // Per layer, LAYER1 first: its legend row
 let legendFolded = (() => { try { return localStorage.getItem('drawmap.legendFolded') === '1'; } catch { return false; } })();   // Hide the legend: only its title row shows.
 let legendTitleRect = null;            // The legend's title row {x, y, w, h}: a click folds or opens the legend.
 let legendClick = false;              // The mouse button went down on the legend.
+let layerOrder = null;          // Drawing order, bottom first: cfg.drawOrder, or as dragged in the legend.
+let layerOrderKey = '';         // localStorage key of the open data folder's layer order.
+let legendDrag = null;          // While a legend row is held: { k, y0, active, slot }.
 let highlight = null, highlightTimer = 0;
 let dragging = false, dragStart = { x: 0, y: 0 }, dragOffset = { x: 0, y: 0 }, dragMoved = false, lastDragMoved = false;
 let wheelDelta = 0;
@@ -240,6 +243,8 @@ async function openFolder(folder) {
   markupKey = 'drawmap.markups:' + folder.name;
   markupCache = null;
   layersKey = 'drawmap.layers:' + folder.name;
+  layerOrderKey = 'drawmap.layerOrder:' + folder.name;
+  layerOrder = null;
   mapTipsKey = 'drawmap.maptips:' + folder.name;
   lastViewKey = 'drawmap.lastview:' + folder.name;
   await loadLayers(c);
@@ -474,12 +479,12 @@ function dotPixels(k) {
 
 /** The layers in legend order, top row first: LAYER_ORDER_BOTTOM_TO_TOP the other way round (default LAYER1 first). */
 function legendOrder() {
-  return [...cfg.drawOrder].reverse();
+  return [...currentDrawOrder()].reverse();
 }
 
 function symbolsForWorker() {
   // rank: the layer's place in LAYER_ORDER_BOTTOM_TO_TOP (0 is drawn first, at the bottom).
-  return cfg.layers.map((lc, k) => ({ rank: cfg.drawOrder.indexOf(k), sizePx: dotPixels(k), classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
+  return cfg.layers.map((lc, k) => ({ rank: currentDrawOrder().indexOf(k), sizePx: dotPixels(k), classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr } : null }));
 }
 
@@ -1444,6 +1449,7 @@ function drawLegend(R) {
     ctx.fillText(r.label, x0 + sx + sampleW + gap, cy);
     y += r.h;
   });
+  drawLegendDropLine(x0, boxW);           // Dragging a row to reorder the layers.
   return x0 + boxW;
 }
 
@@ -1851,7 +1857,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=94', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=95', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2625,7 +2631,8 @@ canvas.addEventListener('pointerdown', (e) => {
     const row = legendRowAt(eventPos(e));
     if (row >= 0) {
       legendClick = true;
-      toggleLayer(row);
+      legendPress(row, eventPos(e));          // On release: a click turns it off or on, a drag moves it.
+      canvas.setPointerCapture(e.pointerId);
       return;
     }
     if (onNorthArrow(eventPos(e))) {               // The north arrow puts north back up.
@@ -2663,6 +2670,7 @@ canvas.addEventListener('pointerleave', () => {
 canvas.addEventListener('pointermove', (e) => {
   if (!data || mapScale <= 0) return;
   const sp = eventPos(e), p = toFrame(sp);
+  if (legendDrag) { legendDragMove(sp, 3 * dpr); return; }   // Dragging a legend row.
   const tipRow = dragging || rotating ? -1 : legendTipAt(sp);
   canvas.classList.toggle('legendRow', !dragging && !rotating && (tipRow >= 0 || legendRowAt(sp) >= 0 || onLegendTitle(sp) || onNorthArrow(sp)));
   if (tipRow !== legendTipHover) {                  // What a click on the legend bubble does.
@@ -2706,6 +2714,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  if (legendDrag) { const k = legendDrag.k; legendClick = false; if (!legendDragEnd()) toggleLayer(k); return; }   // A legend row: off or on, or moved.
   if (legendClick) { legendClick = false; return; }   // That click was on the legend.
   if (rotating) { endRotateDrag(); return; }
   const p = mapPos(e);
@@ -2731,7 +2740,7 @@ canvas.addEventListener('pointerup', (e) => {
   // Drive-Time Area: each left-click makes a finished area, so a right-click does nothing.
 });
 canvas.addEventListener('pointercancel', () => { countDrag = null; endDrag(); endRotateDrag(); });
-canvas.addEventListener('lostpointercapture', () => { endDrag(); endRotateDrag(); });
+canvas.addEventListener('lostpointercapture', () => { endDrag(); endRotateDrag(); if (legendDrag) { legendDrag = null; canvas.classList.remove('move'); invalidate(); } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function endDrag() {
@@ -2797,7 +2806,7 @@ document.addEventListener('keydown', (e) => {
 const SHORTCUT_HELP = [
   ['F', 'Full Extent'], ['+ or =', 'Zoom In'], ['-', 'Zoom Out'], ['Arrows', 'Pan left, right, up, down'],
   ['P / N', '<Prev / Next>'], ['W', 'Window'], ['D', 'Drag'], ['I', 'ID'], ['T', 'MapTips all on, or all off'],
-  ['L', 'Hide or show the legend'], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['V', 'Show the version'], ['?', 'Show or close this list'],
+  ['L', 'Hide or show the legend'], ['O', "Layers back in the configuration file's order"], ['B', 'Bookmarks...'], ['M', 'Markups...'], ['Esc', 'End the tool in use'], ['V', 'Show the version'], ['?', 'Show or close this list'],
 ];
 
 // Tools > Shortcuts... (or the ? key): the keys in a panel that stays open while the map is used.
@@ -2862,6 +2871,7 @@ document.addEventListener('keydown', (e) => {
     case 'b': case 'B': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.bookmarks); break;
     case 'm': case 'M': if (!ui.toolsMenu.hidden) closeToolsMenu(); done = pressButton(ui.markups); break;
     case 'l': case 'L': setLegendFolded(!legendFolded); done = true; break;
+    case 'o': case 'O': resetLayerOrder(); done = true; break;
     case 't': case 'T':
       if (cfg.layers.some((_, k) => hasMapTip(k))) {
         setAllMapTips(!cfg.layers.some((_, k) => isMapTipOn(k)));
@@ -3037,6 +3047,115 @@ function toggleLayer(k) {
   const lc = cfg.layers[k];
   setStatus(`${lc.name} (${lc.shapePath.split(/[\\/]/).pop().replace(/\.shp$/i, '')}) ${layerVisible[k] ? 'shown' : 'hidden'}.`);
   invalidate();
+}
+
+const LAYER_ORDER_UNDO = "Press O to go back to the configuration file's order.";
+
+// ---- Reorder the layers by dragging in the legend ----
+// Hold a layer's legend row and move it up or down: a black line shows where it will go, and on
+// release the layer moves there (the top row is drawn on top).  A click or tap without moving still
+// turns the layer off or on.  The order is kept in this browser for this data folder, with the
+// configuration file's order of that time: when the file's LAYER_ORDER_BOTTOM_TO_TOP (or its layers)
+// change, the file's order is used again.  The O key (Web) puts the layers back in the file's order.
+
+/** The drawing order in use, bottom first. */
+function currentDrawOrder() {
+  if (!layerOrder || layerOrder.length !== cfg.layers.length) layerOrder = loadLayerOrder();
+  return layerOrder;
+}
+
+function loadLayerOrder() {
+  const fromCfg = [...cfg.drawOrder];
+  try {
+    const s = JSON.parse(localStorage.getItem(layerOrderKey) || 'null');
+    const o = s && s.cfg === fromCfg.join(',') && Array.isArray(s.order) ? s.order : null;
+    if (o && o.length === fromCfg.length && new Set(o).size === o.length && o.every((k) => Number.isInteger(k) && k >= 0 && k < fromCfg.length)) return o;
+  } catch { /* None saved, or not readable: the file's order. */ }
+  return fromCfg;
+}
+
+function saveLayerOrder() {
+  try {
+    if (layerOrder.join(',') === cfg.drawOrder.join(',')) localStorage.removeItem(layerOrderKey);
+    else localStorage.setItem(layerOrderKey, JSON.stringify({ cfg: cfg.drawOrder.join(','), order: layerOrder }));
+  } catch { /* Not saved: the order still holds until the page is closed. */ }
+}
+
+/** The legend slot (0 = above the top row) nearest canvas height y. */
+function legendSlotAt(y) {
+  const order = legendOrder();
+  for (let j = 0; j < order.length; j++) {
+    const r = legendRows[order[j]];
+    if (r && y < r.y + r.h / 2) return j;
+  }
+  return order.length;
+}
+
+/** The pointer went down on layer k's legend row: a click or the start of a drag. */
+function legendPress(k, sp) {
+  legendDrag = { k, y0: sp.y, active: false, slot: 0 };
+}
+
+/** The pointer moved while a legend row is held (slop: how far before it counts as a drag). */
+function legendDragMove(sp, slop) {
+  if (!legendDrag.active && Math.abs(sp.y - legendDrag.y0) > slop) {
+    legendDrag.active = true;
+    hideMapTip();
+  }
+  if (!legendDrag.active) return;
+  const slot = legendSlotAt(sp.y);
+  if (slot !== legendDrag.slot) { legendDrag.slot = slot; invalidate(); }
+  canvas.classList.add('move');
+  setStatus(`Let go to move ${layerTitle(legendDrag.k)} here in the legend (the top row is drawn on top).`);
+}
+
+/** The pointer came up after legendPress: true if the row was dragged (and the layer moved). */
+function legendDragEnd() {
+  const d = legendDrag;
+  legendDrag = null;
+  if (!d || !d.active) return false;
+  canvas.classList.remove('move');
+  moveLayer(d.k, d.slot);
+  return true;
+}
+
+/** Move layer k to legend slot (before that row; the row count = the bottom). */
+function moveLayer(k, slot) {
+  const order = legendOrder();                 // Top first.
+  const from = order.indexOf(k);
+  if (from < 0) return;
+  if (slot > from) slot--;
+  slot = Math.max(0, Math.min(order.length - 1, slot));
+  if (slot === from) { setStatus(`${layerTitle(k)} was not moved.`); invalidate(); return; }
+  order.splice(from, 1);
+  order.splice(slot, 0, k);
+  layerOrder = order.reverse();                // Bottom first.
+  saveLayerOrder();
+  setStatus(`${layerTitle(k)} moved${slot === 0 ? ' to the top' : slot === order.length - 1 ? ' to the bottom' : ''}.  ${LAYER_ORDER_UNDO}`);
+  invalidate();
+}
+
+/** The layers back in the configuration file's order. */
+function resetLayerOrder() {
+  if (currentDrawOrder().join(',') === cfg.drawOrder.join(',')) { setStatus("The layers are already in the configuration file's order."); return; }
+  layerOrder = [...cfg.drawOrder];
+  saveLayerOrder();
+  setStatus("The layers are back in the configuration file's order.");
+  invalidate();
+}
+
+/** While a legend row is dragged: the row shaded and a black line where it will go. */
+function drawLegendDropLine(x0, boxW) {
+  if (!legendDrag || !legendDrag.active || !legendRows[legendDrag.k]) return;
+  const order = legendOrder();
+  const last = legendRows[order[order.length - 1]];
+  const y = legendDrag.slot < order.length ? legendRows[order[legendDrag.slot]].y : last.y + last.h;
+  const r = legendRows[legendDrag.k];
+  ctx.fillStyle = 'rgba(0,0,0,0.24)';
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = '#000';
+  const w = Math.max(2, Math.round(2 * dpr));
+  ctx.fillRect(x0 + 2, Math.round(y - w / 2), boxW - 4, w);
 }
 
 /** A check box at (x, y): white square, dark border, and a check mark if checked. */
@@ -4000,7 +4119,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=94');
+    const m = await import('./testhooks.js?v=95');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
