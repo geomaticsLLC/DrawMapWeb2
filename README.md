@@ -67,6 +67,12 @@ the same tools as the Windows DrawMap:
 - Copy Lat Lon: then click a spot on the map; its latitude and longitude are copied as
   `43.657012, -70.258134` (ready to paste into Go to Lat Lon or Google Maps), the spot gets the
   pale yellow dot and the tool turns off. Esc or choosing it again cancels it.
+- Elevation (**Tools ▾ → Show ▸ → Elevation**): with a contour layer (one with `LAYERn_INDEX_FIELD`), click
+  spots on the map and the Elevation window lists the height of each, for example `about 41.3 ft (between the 40
+  and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
+  they are drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
+  says `near` that value, and outside the contours `not known`. Cancel or Esc ends it.
+  DrawMap Phone shows the height at the top of the map.
 - a scale bar and a north arrow
 - the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
   inch of screen, in the legend's colors (see-through white with a thin gray border). The scale is
@@ -105,8 +111,8 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 3. Find ▸, Show ▸, Route ▸
 4. Bookmarks…, Markups…
 
-**Show ▸** has three groups, separated by lines: MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Lat-Lon
-and Google ▸ (Map, Street View); Area by polygon, Area within
+**Show ▸** has three groups, separated by lines: MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Lat-Lon,
+Elevation and Google ▸ (Map, Street View); Area by polygon, Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the

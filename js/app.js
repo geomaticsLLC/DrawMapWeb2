@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=100';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=100';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=100';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=100';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=101';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=101';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=101';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=101';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -46,13 +46,13 @@ const ui = {
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), measureLive: $('measureLive'), start: $('startPanel'),
   route: $('btnRoute'), multiStop: $('btnMultiStop'), driveTime: $('btnDriveTime'), rings: $('btnRings'),
-  count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), google: $('btnGoogle'), streetView: $('btnStreetView'),
+  count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), google: $('btnGoogle'), streetView: $('btnStreetView'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=100', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=101', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -120,6 +120,8 @@ let lastLatText = '', lastLonText = '';
 let copyMode = false;                 // Copy Lat Lon: the next click on the map copies its latitude and longitude.
 let streetViewMode = false;           // Launch Street View: a click on a street opens Google Street View there.
 let streetViewBusy = false;
+let elevMode = false;                 // Show > Elevation: a click on the map gives the height there.
+const ELEV_PROMPT = 'Elevation: left-click a spot on the map to see its height.  Esc, Cancel or another tool ends Elevation.';
 const COPY_PROMPT = 'Lat-Lon: left-click a spot on the map to copy its latitude and longitude.  Esc, Cancel or another tool ends Lat-Lon.';
 const MEASURE_LINE_COLOR = 'rgb(0,100,0)';         // Dark green: the clicked segments.
 const MEASURE_BAND_COLOR = 'rgb(144,238,144)';     // Pale green: last point to the mouse.
@@ -300,6 +302,7 @@ function resetMap() {
   clearRoute();
   if (driveMode) setDriveMode(false);
   if (streetViewMode) setStreetViewMode(false);
+  if (elevMode) setElevMode(false);
   clearDriveArea();
   goTo = null;                         // Lat, Lon dot.
   routeReady = false;
@@ -401,6 +404,7 @@ function setZoom(z) {
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
   for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
+  ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
   for (const b of [ui.route, ui.multiStop, ui.driveTime, ui.rings]) b.disabled = !(loaded && routeReady);
   recordView();
   updateHistoryButtons();
@@ -1480,7 +1484,7 @@ function drawLegend(R) {
 // ======================================================================================
 // Modes: ID, Distance, Window and Drag exclude each other.
 function setCursor() {
-  canvas.classList.toggle('cross', idMode || measureMode || zoomWindowMode || routeMode || copyMode || markupMode || driveMode || streetViewMode || countMode);
+  canvas.classList.toggle('cross', idMode || measureMode || zoomWindowMode || routeMode || copyMode || markupMode || driveMode || streetViewMode || elevMode || countMode);
   canvas.classList.toggle('grab', dragMode || rotateMode);
 }
 
@@ -1884,7 +1888,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=100', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=101', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2753,6 +2757,7 @@ canvas.addEventListener('pointerup', (e) => {
     if (measureMode && !lastDragMoved) addMeasurePoint(p);
     else if (routeMode && !lastDragMoved) routeClick(p);
     else if (copyMode && !lastDragMoved && data) copyLatLonAt(p);
+    else if (elevMode && !lastDragMoved && data) elevationClick(p);
     else if (markupMode && !lastDragMoved && data) markupClick(p);
     else if (driveMode && !lastDragMoved && data) driveClick(p);
     else if (streetViewMode && !lastDragMoved && data) streetViewClick(p);
@@ -2813,6 +2818,7 @@ document.addEventListener('keydown', (e) => {
   else if (toolWin) closeToolWin();                   // Find, Go to Lat Lon, Bookmarks, Markups.
   else if (idMode) setIdMode(false);
   else if (copyMode) setCopyMode(false);
+  else if (elevMode) setElevMode(false);
   else if (countMode) setCountMode(false);               // Counts within a box: end it and remove the box.
   else if (streetViewMode) setStreetViewMode(false);
   else if (driveMode) escapeDrive();
@@ -3962,13 +3968,14 @@ function endOtherTools(keep) {
   if (driveMode && keep !== driveItem()) setDriveMode(false);
   if (markupMode && keep !== ui.markups) setMarkupMode(false);
   if (streetViewMode && keep !== ui.streetView) setStreetViewMode(false);
+  if (elevMode && keep !== ui.elevation) setElevMode(false);
   if (toolWin && toolWin.button !== keep) closeToolWin();
   if (rotateMode && keep !== ui.rotate) setRotateMode(false);
 }
 
 // ---- The window of a Show, Route or Google tool (as DrawMapPC2): what to do, the results, an
-// optional button (Export to Google) and Cancel.  kind: 'measure', 'copy', 'route', 'drive' or
-// 'street'.  The tool's own set...Mode opens and closes it; Cancel (or ✕) ends the tool.
+// optional button (Export to Google) and Cancel.  kind: 'measure', 'copy', 'elev', 'route',
+// 'drive' or 'street'.  The tool's own set...Mode opens and closes it; Cancel (or ✕) ends the tool.
 let showWin = null;                     // {kind}, or null.
 function openShowWin(kind, title, hint, extra, extra2) {
   const panel = $('showPanel'), x = $('showExtra'), x2 = $('showExtra2');
@@ -3999,6 +4006,7 @@ function endShowTool() {
   const kind = showWin.kind;
   if (kind === 'measure' && measureMode) setMeasureMode(false);
   else if (kind === 'copy' && copyMode) setCopyMode(false);
+  else if (kind === 'elev' && elevMode) setElevMode(false);
   else if (kind === 'count' && countMode) setCountMode(false);
   else if (kind === 'route' && routeMode) setRouteMode(false);
   else if (kind === 'drive' && driveMode) setDriveMode(false);
@@ -4439,6 +4447,56 @@ ui.streetView.onclick = () => {
   closeToolsMenu();
   if (data) setStreetViewMode(!streetViewMode);
 };
+
+// ---- Show > Elevation (as DrawMapPC2's MainForm.Elevation.vb): each click lists the height there ----
+// The height is read from the contour layer (profileLayer), whether or not it is drawn: worker.js, pointHeight.
+const ELEV_HINT = 'Left-click a spot on the map: its elevation is listed here, read from the contours around it.  ' +
+  'Click as many spots as you like.  Cancel or Esc ends Elevation.';
+let elevBusy = false;
+let elevLines = [];                     // The Elevation window's lines, one per click.
+const fmt1 = (x) => x.toLocaleString(undefined, { maximumFractionDigits: 1 });
+/** A pointHeight reply as text: "about 41.3 ft  (between the 40 and 42 ft contours)". */
+function heightText(r) {
+  if (r.found === 'on') return `${fmt1(r.elev)} ft  (on the ${fmt1(r.elev)} ft contour)`;
+  if (r.found === 'between') return `about ${r.elev.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ft  (between the ${fmt1(r.lo)} and ${fmt1(r.hi)} ft contours)`;
+  if (r.found === 'one') return `near ${fmt1(r.elev)} ft  (only the ${fmt1(r.elev)} ft contour is around it: a hilltop, a hollow or level ground)`;
+  return 'not known  (the contours do not surround this spot)';
+}
+function setElevMode(on) {
+  if (on) endOtherTools(ui.elevation);   // First: ending a tool clears the prompt.
+  elevMode = on;
+  elevLines = [];
+  ui.elevation.setAttribute('aria-pressed', String(on));
+  if (on) showPrompt(ELEV_PROMPT);
+  else if (ui.prompt.textContent.startsWith('Elevation:')) showPrompt('');   // Not the next tool's prompt.
+  if (on) openShowWin('elev', 'Elevation', ELEV_HINT);
+  else closeShowWin('elev');
+  setCursor();
+}
+async function elevationClick(p) {
+  const k = profileLayer();
+  if (elevBusy || k < 0 || mapScale <= 0) return;
+  const ll = screenToLatLon(p);
+  elevBusy = true;
+  let r;
+  try {
+    r = await request('pointHeight', { k, lat: ll.lat, lon: ll.lon });
+  } catch (err) {
+    showMessage('Elevation', err.message);
+    return;
+  } finally {
+    elevBusy = false;
+  }
+  if (!elevMode) return;                // Ended meanwhile.
+  goTo = { lat: ll.lat, lon: ll.lon };
+  invalidate();
+  const text = heightText(r);
+  elevLines.push(`${elevLines.length + 1}.  ${text}   at  ${latLonText(ll.lat, ll.lon)}`);
+  setShowText(elevLines.join('\n'));
+  setStatus(`Elevation:  ${text}`);
+}
+ui.elevation.onclick = () => { closeToolsMenu(); if (data) setElevMode(!elevMode); };
+
 document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('#toolsWrap')) return;
   if (!ui.toolsMenu.hidden) closeToolsMenu();
@@ -4489,7 +4547,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=100');
+    const m = await import('./testhooks.js?v=101');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }

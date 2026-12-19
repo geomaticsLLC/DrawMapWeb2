@@ -5,11 +5,12 @@
 //   nearest  the feature drawn nearest a screen position (ID button)
 //   record   one DBF record (ID button)
 //   profile  where a drawn line crosses the contours (Distance, the Profile button)
+//   pointHeight  the height at a spot, from the contours around it (Show > Elevation)
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=100';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=100';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=101';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=101';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -28,6 +29,7 @@ self.onmessage = async (e) => {
     else if (m.type === 'mapTip') await mapTip(m);
     else if (m.type === 'countBox') await countBox(m);
     else if (m.type === 'profile') profile(m);
+    else if (m.type === 'pointHeight') pointHeight(m);
     else if (m.type === 'lookupBuild') await lookupBuild(m);
     else if (m.type === 'lookupFind') lookupFind(m);
     else if (m.type === 'lookupFeatures') lookupFeatures(m);
@@ -1860,6 +1862,66 @@ function profile(m) {
     kept.push(p);
   }
   self.postMessage({ type: 'profileResult', id: m.id, points: kept });
+}
+
+// ======================================================================================
+// pointHeight (Tools > Show > Elevation; as DrawMapPC2's MainForm.Elevation.vb): the height at
+// (m.lat, m.lon), from the contours of layer m.k (a layer with INDEX_FIELD).  Looks from the point
+// in 72 directions, up to HEIGHT_REACH_FT, for the first contour each way: those are the contours
+// around the point.  The height is in proportion between the nearest one and the nearest one with
+// another value.  Replies {found, elev, lo, hi}, found:
+//   'on'       within a foot of a contour: its value
+//   'between'  between the contours lo and hi
+//   'one'      only one value all around (a hilltop, a hollow or level ground): near elev
+//   'none'     not known: the contours do not surround the point (outside the mapped area)
+const HEIGHT_REACH_FT = 3000;
+const HEIGHT_LINES = 36;                // Each gives two opposite directions.
+function pointHeight(m) {
+  const L = layers[m.k];
+  if (!L || !L.featValue) throw new Error('The layer has no contour values.');
+  const C = L.coords, nf = L.featRec.length, phi = m.lat * Math.PI / 180;
+  const ftY = (111132.954 - 559.822 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi)) / 0.3048;              // Feet in a degree of Lat
+  const ftX = (111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi) + 0.118 * Math.cos(5 * phi)) / 0.3048;  // and of Lon here.
+  const rx = HEIGHT_REACH_FT / ftX, ry = HEIGHT_REACH_FT / ftY;
+  const minX = m.lon - rx, maxX = m.lon + rx, minY = m.lat - ry, maxY = m.lat + ry;
+  const seg = [], val = [];
+  for (let f = 0; f < nf; f++) {
+    const elev = L.featValue[f], b = 4 * f;
+    if (Number.isNaN(elev)) continue;
+    if (L.featBox[b + 2] < minX || L.featBox[b] > maxX || L.featBox[b + 3] < minY || L.featBox[b + 1] > maxY) continue;
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+      for (let q = L.partStart[p]; q < L.partStart[p + 1] - 1; q++) {
+        const x0 = C[2 * q], y0 = C[2 * q + 1], x1 = C[2 * q + 2], y1 = C[2 * q + 3];
+        if (Math.max(x0, x1) < minX || Math.min(x0, x1) > maxX || Math.max(y0, y1) < minY || Math.min(y0, y1) > maxY) continue;
+        seg.push((x0 - m.lon) * ftX, (y0 - m.lat) * ftY, (x1 - m.lon) * ftX, (y1 - m.lat) * ftY);
+        val.push(elev);
+      }
+    }
+  }
+  const n = 2 * HEIGHT_LINES, dist = new Float64Array(n).fill(Infinity), elevs = new Float64Array(n);
+  for (let d = 0; d < HEIGHT_LINES; d++) {
+    const a = (d + 0.5) * Math.PI / HEIGHT_LINES, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < val.length; i++) {
+      const x0 = seg[4 * i], y0 = seg[4 * i + 1], x1 = seg[4 * i + 2], y1 = seg[4 * i + 3];
+      const c0 = c * y0 - s * x0, c1 = c * y1 - s * x1;      // Which side of the line each end is on.
+      if ((c0 >= 0) === (c1 >= 0)) continue;
+      const u = c0 / (c0 - c1), t = c * (x0 + u * (x1 - x0)) + s * (y0 + u * (y1 - y0));
+      const k = t >= 0 ? d : d + HEIGHT_LINES, r = Math.abs(t);
+      if (r < dist[k]) { dist[k] = r; elevs[k] = val[i]; }
+    }
+  }
+  const reply = (found, elev, lo, hi) => self.postMessage({ type: 'pointHeightResult', id: m.id, found, elev, lo, hi });
+  let near = -1, seen = 0, gap = 0, run = 0;
+  for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT) { seen++; if (near < 0 || dist[k] < dist[near]) near = k; }
+  if (near < 0) { reply('none'); return; }
+  if (dist[near] <= 1) { reply('on', elevs[near]); return; }
+  for (let k = 0; k < 2 * n; k++) { run = dist[k % n] <= HEIGHT_REACH_FT ? 0 : run + 1; gap = Math.max(gap, run); }
+  if (seen < n / 2 || gap >= n / 3) { reply('none'); return; }          // Open on one side: do not guess.
+  let other = -1;
+  for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT && elevs[k] !== elevs[near] && (other < 0 || dist[k] < dist[other])) other = k;
+  if (other < 0) { reply('one', elevs[near]); return; }
+  const e1 = elevs[near], e2 = elevs[other];
+  reply('between', e1 + (e2 - e1) * dist[near] / (dist[near] + dist[other]), Math.min(e1, e2), Math.max(e1, e2));
 }
 
 // ======================================================================================
