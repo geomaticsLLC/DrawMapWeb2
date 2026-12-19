@@ -13,7 +13,7 @@ the same tools as the Windows DrawMap:
   still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
 - MapTips: rest the mouse on a road or point of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
-  **Tools ▾ → Show ▸ → MapTips ▸**, turns them off or on for each layer (see
+  **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
 - Find Street (on the **Tools** menu): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
@@ -107,12 +107,13 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 **Tools ▾** and Open Folder. The **Tools ▾** list has four groups, separated by lines:
 
 1. Shortcuts…
-2. ID, Distance
+2. ID, Measure ▸
 3. Find ▸, Show ▸, Route ▸
-4. Bookmarks…, Markups…
+4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…
 
-**Show ▸** has three groups, separated by lines: MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Lat-Lon,
-Elevation and Google ▸ (Map, Street View); Area by polygon, Area within
+**Measure ▸** holds Distance and Area by polygon.
+
+**Show ▸** has three groups, separated by lines: Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
 A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
@@ -438,7 +439,7 @@ The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
   legend show no MapTips.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
-- **Tools ▾ → Show ▸ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
+- **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
   **All On** and **All Off**. The menu item is there only when a layer has `LAYERn_MAPTIP`.
 - The choice is kept between sessions: in Windows in `DrawMap_MapTips.txt` in `WORKING_FOLDER`
   (one line per layer: the Shape file, a tab, then ON or OFF), on the web in this browser's local

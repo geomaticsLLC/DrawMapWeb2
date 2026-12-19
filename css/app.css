@@ -47,7 +47,7 @@ body {
 /* Tools drop-down list, and the Bookmarks list it opens (shown under the Tools button). */
 .menuWrap { position: relative; display: inline-block; }
 .dropMenu {
-  position: absolute; top: 100%; left: 0; z-index: 50;
+  position: absolute; top: 100%; left: 0; z-index: 60;   /* Above the tool windows (50). */
   min-width: 220px; max-height: 60vh; overflow-y: auto;
   background: #fff; border: 1px solid #a0a0a0; box-shadow: 2px 3px 8px rgba(0,0,0,0.25);
   padding: 3px 0;

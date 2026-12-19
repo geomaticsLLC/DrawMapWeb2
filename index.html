@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=103">
+  <link rel="stylesheet" href="css/app.css?v=104">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -29,14 +29,20 @@
     <span class="sep"></span>
     <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
     <span class="sep"></span>
-    <!-- Tools: the list of DrawMapPC2: ID, MapTips > (when a layer has MAPTIP), | Find >, Show >, Route >, | Bookmarks..., Markups..., | Google >.  The MapTips items are added by app.js.  The Find items are added by app.js. -->
+    <!-- Tools: the list of DrawMapPC2: Shortcuts..., | ID, Measure >, | Find >, Show >, Route >, | MapTips > (when a layer has MAPTIP), Bookmarks..., Markups....  The MapTips items are added by app.js.  The Find items are added by app.js. -->
     <span class="menuWrap" id="toolsWrap">
-      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Distance, Find, Show (with MapTips and Google), Route, Bookmarks and Markups" disabled>Tools &#9662;</button>
+      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Measure, Find, Show (with Google), Route, MapTips, Bookmarks and Markups" disabled>Tools &#9662;</button>
       <div id="toolsMenu" class="dropMenu" role="menu" hidden>
         <button id="btnShortcuts" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The keyboard shortcuts, in a panel that stays open (move it by its title bar; Cancel closes it) (key ?)" disabled>Shortcuts&hellip;</button>
         <hr class="menuSep" role="separator">
         <button id="btnId" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Identify: then click near a symbol to see its DBF record; choose ID again or press Esc to stop" disabled>ID</button>
-        <button id="btnMeasure" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click points; right-click finishes a line.  The lines stay on the map, numbered" disabled>Distance</button>
+        <div class="subWrap">
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">Measure</button>
+          <div class="subMenu" role="menu">
+            <button id="btnMeasure" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click points; right-click finishes a line.  The lines stay on the map, numbered" disabled>Distance</button>
+            <button id="btnArea" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click the corners; right-click finishes an area.  The areas stay on the map, numbered" disabled>Area by polygon</button>
+          </div>
+        </div>
         <hr class="menuSep" role="separator">
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Find</button>
@@ -49,10 +55,6 @@
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Show</button>
           <div class="subMenu" role="menu">
-            <div class="subWrap" id="mapTipWrap" hidden>
-              <button class="menuItem subHead" type="button" aria-haspopup="menu">MapTips</button>
-              <div class="subMenu" role="menu"><div id="mapTipItems"></div></div>
-            </div>
             <button id="btnCopyLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: each Lat, Lon is listed and copied to the clipboard" disabled>Lat-Lon</button>
             <button id="btnElevation" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click spots on the map: the height of each is listed, read from the contours (needs a contour layer)" disabled>Elevation</button>
             <div class="subWrap">
@@ -63,7 +65,6 @@
               </div>
             </div>
             <hr class="menuSep" role="separator">
-            <button id="btnArea" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Left-click the corners; right-click finishes an area.  The areas stay on the map, numbered" disabled>Area by polygon</button>
             <button id="btnDriveTime" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Area within time limit: loading the road network..." disabled>Area within time limit</button>
             <button id="btnRings" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Area by time rings: loading the road network..." disabled>Area by time rings</button>
             <hr class="menuSep" role="separator">
@@ -78,6 +79,10 @@
           </div>
         </div>
         <hr class="menuSep" role="separator">
+        <div class="subWrap" id="mapTipWrap" hidden>
+          <button class="menuItem subHead" type="button" aria-haspopup="menu">MapTips</button>
+          <div class="subMenu" role="menu"><div id="mapTipItems"></div></div>
+        </div>
         <button id="btnBookmarks" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Saved map views: pick one to zoom to it, New&hellip; to save this view, or Mark Here to number it and mark its center" disabled>Bookmarks&hellip;</button>
         <button id="btnMarkups" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Points and lines with your own text, drawn on the map: New, Delete, or pick one to go there" disabled>Markups&hellip;</button>
       </div>
@@ -254,6 +259,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=103"></script>
+  <script type="module" src="js/app.js?v=104"></script>
 </body>
 </html>

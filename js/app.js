@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=103';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=103';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=103';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=103';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=104';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=104';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=104';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=104';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=103', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=104', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -290,7 +290,7 @@ async function loadLayers(c) {
   setStatus(loadStatus);
   loadLayerVisibility();
   setupLookup();
-  setupMapTips();                   // MapTips: the switches and Tools > Show > MapTips.
+  setupMapTips();                   // MapTips: the switches and Tools > MapTips.
   showFullExtent();
   restoreLastView();
   loadLabels();
@@ -1885,7 +1885,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=103', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=104', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3217,7 +3217,7 @@ function drawCheckBox(x, y, size, checked) {
 // leaves the map; near another feature it shows that one.  Only the record under the mouse is read
 // from the .DBF (see mapTip in worker.js).  As MainForm.MapTips.vb in DrawMapPC2.
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
-// with Tools > Show > MapTips (one entry per layer, All On, All Off); the switches are kept in this
+// with Tools > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
 const MAPTIP_FEET = 10;
 let mapTip = null;              // {text, x, y (screen, upright), back, lift, key}
@@ -3256,7 +3256,7 @@ function saveMapTipSwitches() {
   }
 }
 
-/** After loading: the switches, and Tools > Show > MapTips (left out when no layer has MAPTIP). */
+/** After loading: the switches, and Tools > MapTips (left out when no layer has MAPTIP). */
 function setupMapTips() {
   hideMapTip();
   mapTipError = false;
@@ -3889,7 +3889,7 @@ function closeToolsMenu() {
   for (const w of ui.toolsMenu.querySelectorAll('.subWrap.open')) w.classList.remove('open');
   ui.tools.setAttribute('aria-expanded', 'false');
 }
-// Find, Show and Route open their list to the right, and so do MapTips and Google inside Show:
+// Measure, Find, Show, Route and MapTips open their list to the right, and so does Google inside Show:
 // when the mouse is over them, or a click or tap.  The lists it is inside stay open.
 for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
   const openThis = () => {
@@ -3898,14 +3898,14 @@ for (const w of ui.toolsMenu.querySelectorAll('.subWrap')) {
     // No room on the right (Tools is near the right edge): the list opens to the left instead.
     const list = w.querySelector(':scope > .subMenu');
     list.classList.remove('toLeft');
-    const outer = w.parentElement.closest('.subMenu');           // Show, for MapTips and Google: the same way.
+    const outer = w.parentElement.closest('.subMenu');           // Show, for Google: the same way.
     if ((outer && outer.classList.contains('toLeft')) || list.getBoundingClientRect().right > innerWidth - 2) list.classList.add('toLeft');
   };
   w.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') openThis(); });
   w.querySelector('.subHead').addEventListener('click', openThis);
 }
-// The mouse over a plain item closes the lists open beside it: ID, Distance, Bookmarks and
-// Markups close every list; Lat-Lon or an Area item in Show closes MapTips or Google.
+// The mouse over a plain item closes the lists open beside it: ID, Bookmarks and
+// Markups close every list; Lat-Lon or an Area item in Show closes Google.
 for (const b of ui.toolsMenu.querySelectorAll(':scope > button, .subMenu > button')) {
   const list = b.parentElement;
   b.addEventListener('pointerenter', () => { for (const o of list.querySelectorAll('.subWrap.open')) o.classList.remove('open'); });
@@ -4544,7 +4544,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=103');
+    const m = await import('./testhooks.js?v=104');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
