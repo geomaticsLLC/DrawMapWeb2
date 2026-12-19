@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=101';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=101';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=101';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=101';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=102';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=102';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=102';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=102';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=101', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=102', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1704,7 +1704,7 @@ function setCopyMode(on) {
   copiedText = [];
   ui.copyLatLon.setAttribute('aria-pressed', String(on));
   showPrompt(on ? COPY_PROMPT : '');
-  if (on) openShowWin('copy', 'Lat-Lon', 'Left-click a spot on the map: its Lat, Lon is listed here and copied to the clipboard.  Cancel or Esc ends Lat-Lon.');
+  if (on) openShowWin('copy', 'Lat-Lon', 'Left-click a spot on the map: its Lat, Lon is listed here and copied to the clipboard, ready to paste into Find > Lat-Lon or Google Maps.  Cancel or Esc ends Lat-Lon.');
   else closeShowWin('copy');
   setCursor();
 }
@@ -1723,10 +1723,7 @@ function copyLatLonAt(p) {
     copiedText.push(`${copiedText.length + 1}.  ${text}`);
     setShowText(copiedText.join('\n') + note);
   };
-  const done = () => {
-    setStatus(`Copied:  ${text}  (paste it into Find > Lat-Lon or Google Maps)`);
-    list('    (on the clipboard)');
-  };
+  const done = () => list('    (on the clipboard)');
   const failed = () => {
     list('    (this browser did not allow copying)');
     showMessage('Lat-Lon', `This browser did not allow copying.  The point is ${text}`);
@@ -1888,7 +1885,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=101', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=102', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -4547,7 +4544,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=101');
+    const m = await import('./testhooks.js?v=102');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
