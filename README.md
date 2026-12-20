@@ -440,6 +440,8 @@ The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 - The box shows for the nearest feature within 10 feet on the ground and goes away when the
   mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
   legend show no MapTips.
+- The text in the box is smaller than the other text (72%, as in Windows and on the phone), so the
+  box covers little of the map.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
 - **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
