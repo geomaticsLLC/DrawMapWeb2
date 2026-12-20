@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=106';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=106';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=106';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=106';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=107';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=107';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=107';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=107';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -32,8 +32,10 @@ const DRAG_PROMPT = 'Drag: hold the left mouse button down and move the mouse to
 const ID_PROMPT = 'Click near a symbol, or inside a polygon (Esc or another tool ends ID)';
 
 const $ = (id) => document.getElementById(id);
-// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it), shown in the status bar by the V key.
+// The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
+// When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
+const PUBLISHED = '20261220:08';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -52,7 +54,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=106', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=107', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1928,7 +1930,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=106', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=107', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2961,7 +2963,7 @@ document.addEventListener('keydown', (e) => {
         done = true;
       }
       break;
-    case 'v': case 'V': setStatus(`DrawMap version ${APP_VERSION}.`); done = true; break;
+    case 'v': case 'V': setStatus(`DrawMap version ${PUBLISHED}.`); done = true; break;
     case '?': if (!ui.toolsMenu.hidden) closeToolsMenu(); toggleShortcutsPanel(); done = true; break;
     case 'Backspace': if (measureMode) { undoMeasurePoint(); done = true; } break;
   }
@@ -4599,7 +4601,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=106');
+    const m = await import('./testhooks.js?v=107');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
@@ -4651,18 +4653,20 @@ async function checkForNewVersion() {
   try {
     const r = await fetch(new URL('index.html', location.href), { cache: 'no-store' });
     if (!r.ok) return;
-    const m = /js\/app\.js\?v=(\d+)/.exec(await r.text());
-    if (m && Number(m[1]) > mine) showVersionNotice(m[1]);
+    const page = await r.text();
+    const m = /js\/app\.js\?v=(\d+)/.exec(page);
+    const date = /name="published" content="([^"]+)"/.exec(page);   // Its publish date, for the bar.
+    if (m && Number(m[1]) > mine) showVersionNotice(date ? date[1] : '');
   } catch { /* Offline or blocked: try again later. */ }
 }
 
-function showVersionNotice(v) {
+function showVersionNotice(date) {
   versionNoticeShown = true;
   const bar = document.createElement('div');
   bar.id = 'versionNotice';
   bar.setAttribute('role', 'status');
   const text = document.createElement('span');
-  text.textContent = `A new version of DrawMap (v${v}) is ready.`;
+  text.textContent = `A new version of DrawMap${date ? ` (${date})` : ''} is ready.`;
   const reload = document.createElement('button');
   reload.type = 'button';
   reload.textContent = 'Reload';

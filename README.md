@@ -88,9 +88,9 @@ the same tools as the Windows DrawMap:
   moving still turns it off or on). The order is remembered in this browser (in Windows: in
   `DrawMap_LayerOrder.txt` in `WORKING_FOLDER`) until the CFG's `LAYER_ORDER_BOTTOM_TO_TOP` changes;
   the `O` key puts the layers back in the CFG's order (on the phone: drag them back)
-- the version number, in the status bar when you press `V` (for example `DrawMap version 84`): it is
-  the `?v=N` the page was loaded with, so it shows which release this browser is running
-  (the Windows DrawMap shows the date it was built instead, for example `2026-12-15`)
+- the version, in the status bar when you press `V` (for example `DrawMap version 20261220:08`): it is
+  the date and hour the release was published (`YYYYMMDD:HH`), so it shows which release this browser
+  is running (the Windows DrawMap shows the date it was built instead, for example `2026-12-15`)
 - a small arrow beside LEGEND: a click on the legend's title row folds the legend away to that row,
   and a second click opens it again (key L); remembered in this browser (in Windows: in
   `DrawMap_Legend.txt` in `WORKING_FOLDER`)
@@ -102,7 +102,7 @@ the same tools as the Windows DrawMap:
   so a finger can still hit its check box
 - a notice when a new version is published: the page checks the site when it opens, every 30
   minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
-  **A new version of DrawMap (vN) is ready** with **Reload** (load it now) and **Later**
+  **A new version of DrawMap (YYYYMMDD:HH) is ready** with **Reload** (load it now) and **Later**
 - the map view is remembered: the next visit opens on the area shown when the page was closed
   (Full Extent shows the whole map)
 
@@ -211,7 +211,7 @@ Firefox and Safari work too, but they can't remember the folder, so you choose i
 | `LAYERn=` paths | Only the file name is used. The file is looked for in the opened folder and up to 3 levels of subfolders. |
 | `WORKING_FOLDER` and `LAYERn_CREATE_SIDX` | Accepted, but ignored. |
 | `.sidx` spatial index files | Not needed. ID finds the record number directly and reads only that record from the .DBF file. |
-| Version (key `V`, in the status bar) | The release number, for example `v84` (the `?v=N` of the page). The Windows version shows the date the program was built, for example `2026-12-15`, which changes with every compile. |
+| Version (key `V`, in the status bar) | The date and hour the release was published, for example `20261220:08` (`YYYYMMDD:HH`). The Windows version shows the date the program was built, for example `2026-12-15`, which changes with every compile. |
 
 All the other settings work the same way: symbol type (`DOT`, `SQUARE`, `TRIANGLE`,
 `DIAMOND`, `CROSS` or `STAR` for points), size and color,
@@ -641,4 +641,4 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
 | `data/<name>/` | Public sample data sets; `files.json` lists the files (written by `tools/make-manifest.ps1`). |
 | `js/testhooks.js`, `tools/devserver.ps1` | Testing on this computer only (`http://localhost:8765/?testdata`). |
-| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. The page shows that number when you press `V`. |
+| `tools/set-version.ps1` | Raises the `?v=N` number in the script addresses before each release, so browsers load new files at once. It also writes the date and hour of publishing, which the page shows when you press `V`. |
