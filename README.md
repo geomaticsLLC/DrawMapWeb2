@@ -94,6 +94,9 @@ the same tools as the Windows DrawMap:
 - a small arrow beside LEGEND: a click on the legend's title row folds the legend away to that row,
   and a second click opens it again (key L); remembered in this browser (in Windows: in
   `DrawMap_Legend.txt` in `WORKING_FOLDER`)
+- a small arrow left of the name of each checked layer that has a list of colors: a click hides the
+  list, so only the name shows, and another click shows it again; the layer stays checked and on the
+  map, and the browser remembers it (Windows: `DrawMap_LegendLayers.txt` in `WORKING_FOLDER`)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMap Phone uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
