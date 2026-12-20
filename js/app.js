@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=105';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=105';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=105';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=105';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=106';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=106';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=106';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=106';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -52,7 +52,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=105', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=106', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1928,7 +1928,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=105', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=106', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3272,6 +3272,7 @@ function drawCheckBox(x, y, size, checked) {
 // Each MAPTIP layer's MapTips are switched on or off with the speech bubble in its legend row or
 // with Tools > MapTips (one entry per layer, All On, All Off); the switches are kept in this
 // browser for each data folder, like the layers' own on/off.  Every MAPTIP layer starts on.
+const MAPTIP_FONT_SCALE = 0.72;   // The MapTip text is smaller than the rest, with little room above and below: a box about 2/3 as high (as in Windows).
 const MAPTIP_FEET = 10;
 let mapTip = null;              // {text, x, y (screen, upright), back, lift, key}
 let mapTipBusy = false;         // A request is out ...
@@ -3419,10 +3420,10 @@ function fromFrame(p) {
 function drawMapTip() {
   if (!mapTip) return;
   if (mapTip.key !== mapTipViewKey() || dragging || rotating) { mapTip = null; return; }
-  ctx.font = uiFont();
+  ctx.font = uiFont(MAPTIP_FONT_SCALE);
   ctx.textBaseline = 'middle';
-  const pad = 4 * dpr, textH = 15 * dpr;
-  const w = Math.ceil(ctx.measureText(mapTip.text).width + 2 * pad), h = Math.ceil(textH + 2 * pad);
+  const pad = 4 * dpr, padY = 2 * dpr, textH = 15 * dpr * MAPTIP_FONT_SCALE;
+  const w = Math.ceil(ctx.measureText(mapTip.text).width + 2 * pad), h = Math.ceil(textH + 2 * padY);
   const lift = mapTip.lift + 4 * dpr;
   let x = Math.round(mapTip.x - w / 2), y = Math.round(mapTip.y - lift - h);
   if (y < 0) y = Math.round(mapTip.y + lift);
@@ -4598,7 +4599,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=105');
+    const m = await import('./testhooks.js?v=106');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
