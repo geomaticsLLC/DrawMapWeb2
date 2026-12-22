@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=107';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=107';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=107';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=107';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=108';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=108';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=108';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=108';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -35,7 +35,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261220:08';
+const PUBLISHED = '20261222:17';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -54,7 +54,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=107', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=108', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -420,11 +420,13 @@ function setZoom(z) {
   invalidate();
 }
 
-/** The scale box text, for example 1" = 50 ft: the map scale in ground feet to one inch of screen,
+/** The scale box text, for example 1" = 50 ft, or 1" = 2.5 mi above 5,280 ft: the ground distance to one inch of screen,
  *  measured like LABEL_SCALE, MIN_SCALE and MAX_SCALE. Needs mapScale for the current view. */
 function zoomText() {
   const fpi = currentFeetPerInch();
-  return isFinite(fpi) ? `1" = ${scaleFeetText(fpi)} ft` : '';
+  if (!isFinite(fpi)) return '';
+  if (fpi > 5280) return `1" = ${(fpi / 5280).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi`;
+  return `1" = ${scaleFeetText(fpi)} ft`;
 }
 
 /** Feet rounded for the zoom box: 3 significant digits from 100 ft up, whole feet from 10, one decimal below. */
@@ -1930,7 +1932,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=107', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=108', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -4601,7 +4603,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=107');
+    const m = await import('./testhooks.js?v=108');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }
