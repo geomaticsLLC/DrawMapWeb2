@@ -75,9 +75,10 @@ the same tools as the Windows DrawMap:
   DrawMap Phone shows the height at the top of the map.
 - a scale bar and a north arrow
 - the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
-  inch of screen, in the legend's colors (see-through white with a thin gray border). The scale is
+  inch of screen, in the legend's colors (see-through white with a thin gray border). Above 5,280 ft
+  it is in miles, for example `1" = 2.5 mi`. The scale is
   measured like `LABEL_SCALE`, `MIN_SCALE` and `MAX_SCALE`, so it shows the number to use for
-  them. It changes with every zoom, and also when the window is resized
+  them; those are always in feet, so multiply miles by 5,280. It changes with every zoom, and also when the window is resized
 - a legend with a check box in front of each layer: a click turns the layer off or on, and the
   choice is remembered in this browser (like the bookmarks) for each data folder. The legend
   lists the layers in the reverse order they are drawn: the layer on top of the Legend list is
