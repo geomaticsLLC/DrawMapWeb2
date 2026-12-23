@@ -1,4 +1,4 @@
-# DrawMap Web
+# DrawMapWeb2
 
 DrawMap in a web browser. It draws the ESRI Shape file layers named in
 `DrawMap_LinesAndPoints.cfg`: points, lines and polygon outlines, in Lat/Lon, UTM, Web
@@ -42,7 +42,7 @@ the same tools as the Windows DrawMap:
   Some browsers (Safari) hold the new tab back, because finding the street takes a moment after
   the click; then the Street View window shows an **Open Street View** button, and clicking it opens
   Street View there.
-  Like Launch Google Map, this sends only that point to Google. DrawMap Phone has it too:
+  Like Launch Google Map, this sends only that point to Google. DrawMapPhone2 has it too:
   **Tools ▾ → Show → Street View**, then tap a street.
 - Find Route (when the data has a road network): the fastest route between two clicked points; each
   further click adds a leg, listed with its streets and the running total in miles. Esc removes it.
@@ -55,7 +55,7 @@ the same tools as the Windows DrawMap:
   lowest and highest point, the climb, the descent and the steepest slope (over 20 ft or more).
   Moving the mouse over the chart shows the height there and a red dot on the map line; where the
   same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
-  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMap Phone has it too: its Profile button is under End.
+  Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone2 has it too: its Profile button is under End.
 - Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
@@ -72,7 +72,7 @@ the same tools as the Windows DrawMap:
   and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
   they are drawn at this scale. Where only one contour value is around it (a hilltop, a hollow or level ground) it
   says `near` that value, and outside the contours `not known`. Cancel or Esc ends it.
-  DrawMap Phone shows the height at the top of the map.
+  DrawMapPhone2 shows the height at the top of the map.
 - a scale bar and a north arrow
 - the scale box at the lower right, for example `1" = 50 ft`: the map scale, ground feet to one
   inch of screen, in the legend's colors (see-through white with a thin gray border). Above 5,280 ft
@@ -99,7 +99,7 @@ the same tools as the Windows DrawMap:
   list, so only the name shows, and another click shows it again; the layer stays checked and on the
   map, and the browser remembers it (Windows: `DrawMap_LegendLayers.txt` in `WORKING_FOLDER`)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
-  long legend covers less of the map; DrawMap Phone uses 85% and keeps each row a full line high,
+  long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
 - a notice when a new version is published: the page checks the site when it opens, every 30
   minutes and when you come back to it; if a newer release is out, a yellow bar at the top says
@@ -246,7 +246,7 @@ LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  is the same file, contours included (since DrawMap Phone version 57).
+  is the same file, contours included (since DrawMapPhone2 version 57).
 
 ### Filled polygons (FILL_COLOR)
 
