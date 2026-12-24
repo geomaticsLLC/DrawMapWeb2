@@ -31,6 +31,8 @@ the same tools as the Windows DrawMap:
 - Manage Markups (on the **Tools** menu): your own points and lines, each with a text, drawn on the
   map in magenta. Click one in the list to go back to it at the scale it was made at (see
   [Manage Markups](#manage-markups-your-own-points-and-lines) below).
+- Save or Print Map (on the **Tools** menu): puts the map now on the screen on a page with a title, legend, scale and
+  north arrow, and saves it as a PDF or PNG file or prints it (see [Save or Print Map](#save-or-print-map) below).
 - Launch Google Map (**Tools ▾ → Show ▸ → Google ▸ → Map**): opens Google Maps in a new tab at the center of the map, at
   about the same scale. Google uses whole zoom levels only, so its scale is within about 1.4
   times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
@@ -113,7 +115,7 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 1. Shortcuts…
 2. ID, Measure ▸
 3. Find ▸, Show ▸, Route ▸
-4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…
+4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…, Save or Print Map…
 
 **Measure ▸** holds Distance and Area by polygon.
 
@@ -192,8 +194,8 @@ To add another data set, make a folder `data/<name>/` with the Shape files (.shp
 a folder, so the page reads the `files.json` it writes), and open `?data=<name>`. GitHub refuses
 files over 100 MB, and a Pages site may hold at most 1 GB.
 
-Sample data shows as soon as the small layers are read (about 6 MB for Maine). The layers with a .shp file over 20 MB (the
-roads and the Biddeford contours) and then the road network for Route follow while the map can already be used, about 100 MB in
+Sample data shows as soon as the small layers are read (about 6 MB for Maine). The layers with a .shp file over 8 MB (the
+roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, about 125 MB in
 all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
 network is. Find Street, Find Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
@@ -450,7 +452,8 @@ LAYER2_MAPTIP_COMMA=F
 The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 
 - The box shows for the nearest feature within 10 feet on the ground and goes away when the
-  mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
+  mouse moves off it, leaves the map or a button is pressed. Inside a polygon (such as a flood zone) it shows
+  anywhere; a point or line within reach comes first, and of polygons that overlap the smallest. Layers that are turned off in the
   legend show no MapTips.
 - The text in the box is smaller than the other text (72%, as in Windows and on the phone), so the
   box covers little of the map. The parcels (LAYER6) of the Maine sample data have a box 1.5 times
@@ -515,6 +518,16 @@ LAYER4_COUNT_SUM=ACRES
 - The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
 - It uses the same road network, speeds, one-way rules and penalties as **Find Route**, so it is there only when Find Route is.
 - Another left-click makes a new area. A right-click ends the tool (the area stays on the map); Esc removes the area.
+
+### Save or Print Map
+
+**Tools ▾ → Save or Print Map…** puts the map on a page of Letter, Legal or Tabloid paper, wide or tall. The title, the
+legend, the scale with the north arrow, and the date can each be left off, and a preview shows the page.
+
+- The page shows everything in the map window, with routes, measurements and markups. It is drawn again at 300 dots
+  per inch, not copied from the screen. Paper has another shape than the window, so a little more map may show at two sides.
+- The legend lists only the layers that are drawn. The scale (`1" =`) is that of the paper: print at actual size (100%).
+- **Save As…** writes a PDF or PNG file, and **Print…** opens the browser's own print window. Nothing is uploaded.
 
 ### Manage Bookmarks (saved map views)
 

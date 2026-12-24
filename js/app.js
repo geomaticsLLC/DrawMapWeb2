@@ -8,10 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=110';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=110';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=110';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=110';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=111';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=111';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=111';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=111';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=111';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -35,15 +36,15 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261224:06.1';
+const PUBLISHED = '20261224:10';
 const canvas = $('map');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
   full: $('btnFull'), zoomIn: $('btnZoomIn'), zoomOut: $('btnZoomOut'), zoomWindow: $('btnZoomWindow'), drag: $('btnDrag'),
   prev: $('btnPrev'), next: $('btnNext'),
   shortcuts: $('btnShortcuts'),
   id: $('btnId'), measure: $('btnMeasure'), open: $('btnOpen'), zoomLabel: $('zoomLabel'),
-  bookmarks: $('btnBookmarks'), markups: $('btnMarkups'),
+  bookmarks: $('btnBookmarks'), markups: $('btnMarkups'), saveMap: $('btnSaveMap'),
   tools: $('btnTools'), toolsMenu: $('toolsMenu'), findItems: $('findItems'),
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), measureLive: $('measureLive'), start: $('startPanel'),
@@ -54,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=110', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=111', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -452,7 +453,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
   for (const b of [ui.route, ui.multiStop, ui.driveTime, ui.rings]) b.disabled = !(loaded && routeReady);
@@ -611,6 +612,19 @@ function paint() {
   ctx.save();
   turnContext();              // The map and everything on it turn with Rotate; the legend, scale bar and north arrow do not.
   if (mapImage) drawMapImage();
+  drawOnMap();
+  drawZoomWindow();
+  ctx.restore();
+  if (!dragging) scheduleSaveLastView();
+  const R = furnitureRect();
+  const legendRight = drawLegend(R);
+  drawScaleBar(scaleBarRect(R, legendRight), legendRight);
+  drawNorthArrow(R);
+  drawMapTip();               // MapTips: on top of everything, upright.
+}
+
+/** What the tools put on the map: drawn on the screen and on the page of Save or Print Map. */
+function drawOnMap() {
   if (found) drawFound();
   if (highlight) drawHighlight();
   drawDriveArea();            // Drive-Time Area.
@@ -620,14 +634,6 @@ function paint() {
   drawMarks();                // Bookmarks > Mark Here.
   drawGoToDot();              // Lat, Lon.
   drawCountBox();             // Show > Counts within a box.
-  drawZoomWindow();
-  ctx.restore();
-  if (!dragging) scheduleSaveLastView();
-  const R = furnitureRect();
-  const legendRight = drawLegend(R);
-  drawScaleBar(scaleBarRect(R, legendRight), legendRight);
-  drawNorthArrow(R);
-  drawMapTip();               // MapTips: on top of everything, upright.
 }
 
 /**
@@ -1350,8 +1356,10 @@ function drawNorthArrow(R) {
   if (rotation) { cx -= (bh - bw) / 2; bx = cx - bh / 2; bw = bh; }   // Turned: a square box (same right edge), so the arrow fits at any angle.
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
   ctx.fillRect(bx, by, bw, bh);
-  northArrowBox = { left: bx, top: by, right: bx + bw, bottom: by + bh };
-  placeRotateBox();
+  if (!composing) {
+    northArrowBox = { left: bx, top: by, right: bx + bw, bottom: by + bh };
+    placeRotateBox();
+  }
   ctx.save();
   if (rotation) {
     const mx = bx + bw / 2, my = by + bh / 2;
@@ -1386,6 +1394,7 @@ function drawNorthArrow(R) {
  * box (checked = the layer is drawn; a click on the row turns it off or on), its symbol, in its color and size, and the Shape file name.  Point layers show their symbol, line
  * layers a line, polygon layers an outlined square.  A layer with COLOR_FIELD has its name and field, then
  * a row for each range or value.  Returns the legend's right edge (0 if none).
+ * On a page (Save or Print Map): only the layers that are drawn, open, without check boxes, MapTip bubbles and arrows.
  */
 /** The legend's fold arrow: pointing down while the legend is open, right while it is folded. */
 function drawFoldArrow(x, cy, w, folded) {
@@ -1460,6 +1469,7 @@ function drawLegend(R) {
   ctx.textBaseline = 'middle';
   const textH = 15 * dpr * LEGEND_FONT_SCALE;
   const rows = legendOrder().flatMap((k) => {      // LAYER_ORDER_BOTTOM_TO_TOP, top layer first.
+    if (composing && !composing.drawn[k]) return [];
     const lc = cfg.layers[k];
     const size = dotPixels(k);
     const row = {
@@ -1473,8 +1483,8 @@ function drawLegend(R) {
     if (!lc.colorField) return [row];
     const list = [{ ...row, label: `${row.label} (${lc.colorField})`, hasSymbol: false, h: textH * LEGEND_ROW_SCALE + 1 * dpr }];
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
-    list[0].canFold = true;                        // The arrow beside its name folds the list; the layer stays on the map.
-    if (isLegendLayerFolded(k)) return list;
+    list[0].canFold = !composing;                  // The arrow beside its name folds the list; the layer stays on the map.
+    if (!composing && isLegendLayerFolded(k)) return list;
     for (const g of lc.colorRanges) {
       list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: cssColor(g.color, lc.fillOpacity) } : { color: cssColor(g.color) }),
         ...(g.sizeMm > 0 ? { lineW: Math.max(1, g.sizeMm * 96 * dpr / 25.4) } : {}) });
@@ -1486,17 +1496,19 @@ function drawLegend(R) {
     }
     return list;
   });
+  if (!rows.length) return 0;
   const textW = Math.max(...rows.map((r) => ctx.measureText(r.label).width));
   ctx.font = uiFont(LEGEND_FONT_SCALE, true);
   const titleW = ctx.measureText(LEGEND_TITLE).width, titleH = textH + 4 * dpr;
   ctx.font = uiFont(LEGEND_FONT_SCALE);
   const checkW = Math.max(9 * dpr, Math.round(textH * 0.75));
   const tipW = cfg.layers.some((_, k) => hasMapTip(k)) ? checkW + gap : 0;   // The column of MapTip bubbles.
-  const sx = pad + checkW + gap + tipW;   // Symbol sample, right of the check box (and the MapTip bubble).
+  const sx = composing ? pad : pad + checkW + gap + tipW;   // Symbol sample, right of the check box (and the MapTip bubble).
   const arrowW = Math.round(textH * 0.5), sideW = arrowW;   // The fold arrow at the upper left (as much room at the right, so LEGEND stays centered).
   const titleBoxW = titleW + 2 * (gap + sideW + pad);
-  const shown = legendFolded ? [] : rows;   // Folded: the title row only.
-  const boxW = legendFolded ? titleBoxW : Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleBoxW);
+  const folded = legendFolded && !composing;
+  const shown = folded ? [] : rows;         // Folded: the title row only.
+  const boxW = folded ? titleBoxW : Math.max(sx + sampleW + gap + textW + pad, pad + titleW + pad, titleBoxW);
   const boxH = pad + titleH + shown.reduce((s, r) => s + r.h, 0) + pad;
   const x0 = Math.round(R.left + margin), y0 = Math.round(R.bottom - margin - boxH);
   ctx.fillStyle = 'rgba(255,255,255,0.784)';
@@ -1508,7 +1520,7 @@ function drawLegend(R) {
   ctx.fillStyle = '#000';
   ctx.fillText(LEGEND_TITLE, x0 + (boxW - titleW) / 2, y0 + pad + titleH / 2);
   legendTitleRect = { x: x0, y: y0, w: boxW, h: pad + titleH };
-  drawFoldArrow(x0 + pad, y0 + pad + titleH / 2, arrowW, legendFolded);
+  if (!composing) drawFoldArrow(x0 + pad, y0 + pad + titleH / 2, arrowW, legendFolded);
   ctx.fillStyle = '#000';
   ctx.font = uiFont(LEGEND_FONT_SCALE);
   let y = y0 + pad + titleH;
@@ -1517,8 +1529,8 @@ function drawLegend(R) {
     const visible = isLayerVisible(r.k);
     if (r.first) {
       legendRows[r.k] = { x: x0, y, w: boxW, h: r.h };
-      drawCheckBox(Math.round(x0 + pad), Math.round(cy - checkW / 2), checkW, visible);
-      if (hasMapTip(r.k)) {                                  // The MapTip bubble (on or off).
+      if (!composing) drawCheckBox(Math.round(x0 + pad), Math.round(cy - checkW / 2), checkW, visible);
+      if (!composing && hasMapTip(r.k)) {                                  // The MapTip bubble (on or off).
         const t = { x: Math.round(x0 + pad + checkW + gap), y: Math.round(cy - checkW / 2), w: checkW, h: checkW };
         legendTipRects[r.k] = t;
         drawMapTipToggle(t.x, t.y, t.w, isMapTipOn(r.k), visible);
@@ -1564,11 +1576,11 @@ function drawLegend(R) {
     } else {
       drawSymbol(ctx, r.symbol, cx, cy, Math.min(r.size, 3 * textH));
     }
-    ctx.fillStyle = visible && isLayerInScale(r.k) ? '#000' : '#808080';   // Gray: off, or outside its scales.
+    ctx.fillStyle = composing || (visible && isLayerInScale(r.k)) ? '#000' : '#808080';   // Gray: off, or outside its scales.
     ctx.fillText(r.label, x0 + sx + sampleW + gap, cy);
     y += r.h;
   });
-  drawLegendDropLine(x0, boxW);           // Dragging a row to reorder the layers.
+  if (!composing) drawLegendDropLine(x0, boxW);           // Dragging a row to reorder the layers.
   return x0 + boxW;
 }
 
@@ -1976,7 +1988,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=110', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=111', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3059,7 +3071,7 @@ $('toolbar').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const isTool = b === ui.zoomWindow || b === ui.drag ||
-    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !b.closest('#mapTipItems') && b !== ui.shortcuts);
+    (b.closest('#toolsMenu') && b !== ui.google && !b.classList.contains('subHead') && !b.closest('#mapTipItems') && b !== ui.shortcuts && b !== ui.saveMap);
   if (isTool) endOtherTools(b);
 });
 
@@ -3983,6 +3995,294 @@ function midwayAlong(pts) {
   return pts[0];
 }
 
+// ======================================================================================
+// Save or Print Map (as MainForm.SaveMap.vb in DrawMapPC2; the paper sizes and the PDF file are in savemap.js)
+// Puts the map now on the screen on a page: a title, the map in a frame, the legend (only the layers that are drawn, without
+// check boxes), the scale, scale bar and north arrow, and the date.  The page is saved as a PDF or PNG file, or printed.
+// It shows everything in the map window, drawn again at PAGE_DPI (not a copy of the screen), so it is sharp; the paper's shape
+// differs from the window's, so a little more map shows at two of the sides.  The scale on the page is the page's own: 1" is
+// an inch of paper.  A layer or its labels are on the page when they are on the screen (the scale limits are tested with the
+// screen's scale).
+// How: the worker draws the layers for a larger view.  What lies on top (route, markups, legend...) is drawn by the same
+// functions as on the screen, with ctx, dpr, W, H and the map transform set for the page meanwhile (see onPage).
+let composing = null;                  // While a page is drawn: {drawn: [true for each layer on the page]}.
+const pageChoice = { title: '', paper: 0, landscape: null, legend: true, scale: true, date: true };   // Kept while the page is open.  landscape: null = as the window.
+
+/** Page inches x 96 for one CSS pixel of the screen: the largest that keeps the whole map window in the map area. */
+function pageScale(o) {
+  const a = pageMapArea(o);
+  return Math.min(a.w * 96 * dpr / Math.max(1, W), a.h * 96 * dpr / Math.max(1, H));
+}
+const pageSymbolScale = (o) => Math.min(1, Math.max(SMALLEST_SYMBOLS, pageScale(o)));
+
+/** The page (a canvas) at dpi pixels to the inch. */
+async function makePage(o, dpi) {
+  fitCanvas();
+  computeTransform(W, H);
+  const a = pageMapArea(o), box = data.searchBox, loaded = data;
+  const symbols = pageSymbolScale(o), screenFpi = currentFeetPerInch();
+  const at = { lon: centerLon, lat: centerLat, cosLat, scale: mapScale / dpr * pageScale(o) };      // scale: CSS pixels on paper for a degree.
+  const drawn = cfg.layers.map((_, k) => isLayerDrawn(k) && !data.layers[k].pending);
+  // The layers.  Turned (Rotate): a square that covers the area at any angle.
+  let width = Math.ceil(a.w * dpi), height = Math.ceil(a.h * dpi);
+  if (rotation) width = height = Math.ceil(Math.hypot(width, height)) + 2;
+  const ky = at.scale * dpi / 96, kx = ky * cosLat;
+  const view = { kx, ky, ox: width / 2 - at.lon * kx, oy: height / 2 + at.lat * ky, width, height, dpr: dpi / 96 * symbols, rot: rotation };
+  const old = dpr;
+  let list;
+  try { dpr = view.dpr; list = symbolsForWorker(); } finally { dpr = old; }
+  list.forEach((s, k) => {
+    s.hidden = !drawn[k];
+    if (s.label) s.label = screenFpi <= s.label.scale ? { ...s.label, scale: Infinity } : null;
+  });
+  const { bitmap } = await request('render', { view, symbols: list, background });
+  if (data !== loaded) { bitmap.close(); throw new Error('Another folder was opened.'); }
+  const page = document.createElement('canvas');
+  const size = pageInches(o);
+  page.width = Math.round(size.w * dpi);
+  page.height = Math.round(size.h * dpi);
+  composePage(page, o, dpi, bitmap, { at, box, drawn, symbols });
+  bitmap.close();
+  return page;
+}
+
+function composePage(page, o, dpi, map, { at, box, drawn, symbols }) {
+  const c = page.getContext('2d', { alpha: false }), a = pageMapArea(o);
+  const px = { x: Math.round(a.x * dpi), y: Math.round(a.y * dpi), w: Math.round(a.w * dpi), h: Math.round(a.h * dpi) };
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, page.width, page.height);
+  c.save();
+  c.beginPath();
+  c.rect(px.x, px.y, px.w, px.h);
+  c.clip();
+  if (rotation) {
+    c.save();
+    c.imageSmoothingQuality = 'high';
+    c.translate(px.x + px.w / 2, px.y + px.h / 2);
+    c.rotate(rotation * Math.PI / 180);
+    c.drawImage(map, -map.width / 2, -map.height / 2);
+    c.restore();
+  } else c.drawImage(map, px.x, px.y);
+
+  /** Run draw() with everything the drawing functions use set for the page, its symbols at size (1 = full size). */
+  const onPage = (size, draw) => {
+    const kept = { ctx, W, H, dpr, mapScale, offsetX, offsetY, cosLat, dragOffset, measureMouse };
+    c.save();
+    c.translate(px.x, px.y);
+    c.scale(dpi / 96 * size, dpi / 96 * size);
+    try {
+      composing = { drawn };
+      ctx = c;
+      dpr = 1;
+      W = a.w * 96 / size;
+      H = a.h * 96 / size;
+      cosLat = at.cosLat;
+      mapScale = at.scale / size;
+      offsetX = W / 2 - (at.lon - box.minX) * cosLat * mapScale;
+      offsetY = H / 2 - (box.maxY - at.lat) * mapScale;
+      dragOffset = { x: 0, y: 0 };
+      measureMouse = null;                // No rubber band on paper.
+      draw();
+    } finally {
+      ({ ctx, W, H, dpr, mapScale, offsetX, offsetY, cosLat, dragOffset, measureMouse } = kept);
+      composing = null;
+      c.restore();
+      invalidate();                       // The screen's legend rows are measured again.
+    }
+  };
+  onPage(symbols, () => { turnContext(); drawOnMap(); });
+  onPage(1, () => {
+    const R = { left: 0, top: 0, right: W, bottom: H };
+    const legendRight = o.legend ? drawLegend(R) : 0;
+    if (!o.scale) return;
+    const top = drawPageScale(R);
+    const right = top.x - 4;
+    drawScaleBar(right - legendRight < SCALEBAR_ROOM_MM * 96 / 25.4 ? { ...R, bottom: top.y - 4 } : { ...R, right }, legendRight);
+    drawNorthArrow(R);
+  });
+  c.restore();
+
+  // The frame, title and date.
+  c.strokeStyle = '#000';
+  c.lineWidth = Math.max(1, dpi * 0.012);
+  c.strokeRect(px.x, px.y, px.w, px.h);
+  c.fillStyle = '#000';
+  const font = (em, bold) => `${bold ? 'bold ' : ''}${em}px "Segoe UI", system-ui, sans-serif`;
+  const title = o.title.trim(), margin = 0.5 * dpi;
+  if (title) {
+    let em = 20 / 72 * dpi;
+    c.font = font(em, true);
+    const w = c.measureText(title).width;
+    if (w > px.w) c.font = font(em *= px.w / w, true);      // A long title: smaller, on one line.
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(title, px.x + px.w / 2, margin + (px.y - margin) * 0.42);
+  }
+  if (o.date) {
+    c.font = font(8 / 72 * dpi, false);
+    c.textAlign = 'right';
+    c.textBaseline = 'top';
+    c.fillText(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }), px.x + px.w, px.y + px.h + 0.04 * dpi);
+  }
+}
+
+/** The page's scale (1" of paper), at the lower right of R, like the screen's scale box: its place {x, y}. */
+function drawPageScale(R) {
+  const text = zoomText();
+  ctx.font = uiFont();
+  const w = ctx.measureText(text).width + 12, h = 22, x = R.right - w - 8, y = R.bottom - h - 8;
+  ctx.fillStyle = 'rgba(255,255,255,0.784)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = '#000';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 6, y + h / 2);
+  return { x, y };
+}
+
+// ---- The Save or Print Map window ----
+let pagePreviewBusy = false, pagePreviewAgain = false, pageTyping = 0, pageWorking = false;
+
+function openSaveMap() {
+  closeToolsMenu();
+  if (!data || pageWorking) return;
+  if (pageChoice.landscape === null) pageChoice.landscape = W >= H;
+  const list = $('pgPaper');
+  if (!list.options.length) for (const p of PAPERS) list.add(new Option(p.name));
+  $('pgTitle').value = pageChoice.title;
+  list.selectedIndex = pageChoice.paper;
+  $(pageChoice.landscape ? 'pgWide' : 'pgTall').checked = true;
+  $('pgLegend').checked = pageChoice.legend;
+  $('pgScale').checked = pageChoice.scale;
+  $('pgDate').checked = pageChoice.date;
+  $('pgTypeRow').hidden = typeof window.showSaveFilePicker === 'function';      // Else the browser's own Save As window asks.
+  $('saveMapDlg').showModal();
+  $('pgTitle').focus();
+  pageChanged();
+}
+
+function pageChanged() {
+  clearTimeout(pageTyping);
+  Object.assign(pageChoice, { title: $('pgTitle').value, paper: $('pgPaper').selectedIndex, landscape: $('pgWide').checked,
+    legend: $('pgLegend').checked, scale: $('pgScale').checked, date: $('pgDate').checked });
+  $('pgState').textContent = data.layers.some((l, k) => l.pending && isLayerDrawn(k)) ? 'Some layers are still loading; they are not on the page yet.' : '';
+  showPagePreview();
+}
+
+/** The preview is drawn again after each change; one drawing at a time. */
+async function showPagePreview() {
+  pagePreviewAgain = true;
+  if (pagePreviewBusy) return;
+  pagePreviewBusy = true;
+  try {
+    while (pagePreviewAgain && $('saveMapDlg').open) {
+      pagePreviewAgain = false;
+      const o = { ...pageChoice }, size = pageInches(o), room = $('pgPreview').getBoundingClientRect(), d = window.devicePixelRatio || 1;
+      const css = Math.min((room.width - 16) / size.w, (room.height - 16) / size.h);
+      const page = await makePage(o, css * d);
+      page.style.width = `${size.w * css}px`;
+      page.style.height = `${size.h * css}px`;
+      $('pgPreview').replaceChildren(page);
+    }
+  } catch (err) {
+    $('pgState').textContent = 'The preview could not be drawn: ' + err.message;
+  } finally {
+    pagePreviewBusy = false;
+  }
+}
+
+/** Run work() with the window's controls off; its text goes to the window's last line. */
+async function pageWork(text, work) {
+  const controls = [...$('saveMapDlg').querySelectorAll('input, select, button')];
+  pageWorking = true;
+  for (const x of controls) x.disabled = true;
+  $('pgState').textContent = text;
+  try {
+    $('pgState').textContent = await work();
+  } catch (err) {
+    $('pgState').textContent = '';
+    showMessage('Save or Print Map', err.message);
+  } finally {
+    pageWorking = false;
+    for (const x of controls) x.disabled = false;
+  }
+}
+
+async function savePage() {
+  if (pageWorking) return;
+  pageChanged();
+  const o = { ...pageChoice }, name = pageFileName(o.title);
+  let handle = null, file = `${name}.${$('pgType').value}`;
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      handle = await window.showSaveFilePicker({ suggestedName: `${name}.pdf`, id: 'drawmap-page',
+        types: [{ description: 'PDF file', accept: { 'application/pdf': ['.pdf'] } }, { description: 'PNG picture', accept: { 'image/png': ['.png'] } }] });
+    } catch (err) {
+      if (err.name !== 'AbortError') showMessage('Save or Print Map', 'The map could not be saved: ' + err.message);
+      return;
+    }
+    file = handle.name;
+  }
+  await pageWork('Saving...', async () => {
+    try {
+      const page = await makePage(o, PAGE_DPI);
+      const blob = /\.png$/i.test(file) ? await canvasBlob(page, 'image/png') : await pagePdf(page, pageInches(o));
+      if (handle) {
+        const f = await handle.createWritable();
+        await f.write(blob);
+        await f.close();
+        return `Saved: ${file}`;
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = file;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      return `Saved to the browser's download folder: ${file}`;
+    } catch (err) {
+      throw new Error('The map could not be saved: ' + err.message);
+    }
+  });
+}
+
+/** Print: the browser's own print window, with the page alone in a hidden frame. */
+async function printPage() {
+  if (pageWorking) return;
+  pageChanged();
+  const o = { ...pageChoice };
+  await pageWork('Getting the page ready...', async () => {
+    try {
+      const url = URL.createObjectURL(await canvasBlob(await makePage(o, PAGE_DPI), 'image/png'));
+      $('pgFrame')?.remove();
+      const frame = document.createElement('iframe');
+      frame.id = 'pgFrame';
+      frame.setAttribute('aria-hidden', 'true');
+      const ready = new Promise((resolve) => { frame.onload = resolve; });
+      frame.srcdoc = printHtml(url, pageInches(o));
+      document.body.append(frame);                       // Removed at the next Print: some browsers go on printing from it.
+      await ready;
+      URL.revokeObjectURL(url);
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      return '';
+    } catch (err) {
+      throw new Error('The map could not be printed: ' + err.message);
+    }
+  });
+}
+
+ui.saveMap.onclick = openSaveMap;
+$('pgTitle').addEventListener('input', () => { clearTimeout(pageTyping); pageTyping = setTimeout(pageChanged, 400); });      // When typing pauses.
+for (const id of ['pgPaper', 'pgWide', 'pgTall', 'pgLegend', 'pgScale', 'pgDate']) $(id).addEventListener('change', pageChanged);
+$('saveMapDlg').querySelector('form').addEventListener('submit', (e) => e.preventDefault());      // Enter in the title does not close the window.
+$('saveMapDlg').addEventListener('cancel', (e) => { if (pageWorking) e.preventDefault(); });      // Esc: not in the middle of a file.
+$('saveMapDlg').addEventListener('close', () => { clearTimeout(pageTyping); pageChoice.title = $('pgTitle').value; $('pgPreview').replaceChildren(); canvas.focus(); });
+$('pgSave').onclick = savePage;
+$('pgPrint').onclick = printPage;
+$('pgCancel').onclick = () => $('saveMapDlg').close();
+
 // ---- Tools: the drop-down list of Find, Route, Distance and Bookmarks ----
 function openToolsMenu() {
   ui.toolsMenu.hidden = false;
@@ -4649,8 +4949,8 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=110');
-    m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
+    const m = await import('./testhooks.js?v=111');
+    m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }
   // ?data=<name> opens a sample data set published with the page (e.g. ?data=maine).

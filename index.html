@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261224:06.1">
+  <meta name="published" content="20261224:10">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=110">
+  <link rel="stylesheet" href="css/app.css?v=111">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -30,9 +30,9 @@
     <span class="sep"></span>
     <button id="btnDrag" class="toggle" aria-pressed="false" title="Drag: hold the left mouse button down on the map and move the mouse to move the map (same scale)" disabled>Drag</button>
     <span class="sep"></span>
-    <!-- Tools: the list of DrawMapPC2: Shortcuts..., | ID, Measure >, | Find >, Show >, Route >, | MapTips > (when a layer has MAPTIP), Bookmarks..., Markups....  The MapTips items are added by app.js.  The Find items are added by app.js. -->
+    <!-- Tools: the list of DrawMapPC2: Shortcuts..., | ID, Measure >, | Find >, Show >, Route >, | MapTips > (when a layer has MAPTIP), Bookmarks..., Markups..., Save or Print Map....  The MapTips items are added by app.js.  The Find items are added by app.js. -->
     <span class="menuWrap" id="toolsWrap">
-      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Measure, Find, Show (with Google), Route, MapTips, Bookmarks and Markups" disabled>Tools &#9662;</button>
+      <button id="btnTools" class="id" aria-haspopup="menu" aria-expanded="false" title="ID, Measure, Find, Show (with Google), Route, MapTips, Bookmarks, Markups and Save or Print Map" disabled>Tools &#9662;</button>
       <div id="toolsMenu" class="dropMenu" role="menu" hidden>
         <button id="btnShortcuts" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The keyboard shortcuts, in a panel that stays open (move it by its title bar; Cancel closes it) (key ?)" disabled>Shortcuts&hellip;</button>
         <hr class="menuSep" role="separator">
@@ -86,6 +86,7 @@
         </div>
         <button id="btnBookmarks" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Saved map views: pick one to zoom to it, New&hellip; to save this view, or Mark Here to number it and mark its center" disabled>Bookmarks&hellip;</button>
         <button id="btnMarkups" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Points and lines with your own text, drawn on the map: New, Delete, or pick one to go there" disabled>Markups&hellip;</button>
+        <button id="btnSaveMap" class="menuItem" role="menuitem" title="Put the map now on the screen on a page with a title, legend, scale and north arrow: save it as a PDF or PNG file, or print it" disabled>Save or Print Map&hellip;</button>
       </div>
     </span>
     <span class="spring"></span>
@@ -147,8 +148,8 @@
          Nothing is uploaded: this page has no server.</p>
       <p>No data of your own?  <button id="btnSample">Show the Maine sample data</button><br>
          <span class="note">Maine E911 roads, road intersections and town boundaries, published with
-         this page.  The map shows after about 6 MB; the roads, contours and road network follow while you use it (about
-         100 MB in all, the first time: the browser keeps them for the next visit).</span></p>
+         this page.  The map shows after about 6 MB; the roads, contours, flood zones, conserved lands and road network follow while you use it (about
+         125 MB in all, the first time: the browser keeps them for the next visit).</span></p>
       <p class="note" id="browserNote" hidden>This browser cannot remember the folder, so you will
          choose it each time.  Microsoft Edge and Google Chrome remember it.</p>
       <input id="folderInput" type="file" webkitdirectory multiple hidden>
@@ -188,6 +189,27 @@
       <label>Text: <input type="text" id="mkText" maxlength="200" size="36"></label>
       <div id="mkNote" class="note"></div>
       <div class="buttons"><button value="ok" id="mkOk">OK</button><button type="button" id="mkCancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <!-- Save or Print Map: what goes on the page, a preview, Save As..., Print... and Cancel (app.js, savemap.js). -->
+  <dialog id="saveMapDlg">
+    <form method="dialog">
+      <h2>Save or Print Map</h2>
+      <div class="pgBody">
+        <div class="pgChoices">
+          <label>Title (may be blank):<input type="text" id="pgTitle" maxlength="120" autocomplete="off"></label>
+          <label>Paper:<select id="pgPaper"></select></label>
+          <label><input type="radio" name="pgTurn" id="pgWide"> Landscape (wide)</label>
+          <label><input type="radio" name="pgTurn" id="pgTall"> Portrait (tall)</label>
+          <label class="pgGap"><input type="checkbox" id="pgLegend"> Legend</label>
+          <label><input type="checkbox" id="pgScale"> Scale and north arrow</label>
+          <label><input type="checkbox" id="pgDate"> Date</label>
+          <label class="pgGap" id="pgTypeRow">Save as:<select id="pgType"><option value="pdf">PDF file</option><option value="png">PNG picture</option></select></label>
+          <p class="note">The page shows everything in the map window.</p>
+        </div>
+        <div id="pgPreview" aria-label="Preview of the page"></div>
+      </div>
+      <div class="buttons"><span id="pgState" class="left" aria-live="polite"></span><button type="button" id="pgSave">Save As&hellip;</button><button type="button" id="pgPrint">Print&hellip;</button><button type="button" id="pgCancel">Cancel</button></div>
     </form>
   </dialog>
   <dialog id="recordDlg">
@@ -261,6 +283,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=110"></script>
+  <script type="module" src="js/app.js?v=111"></script>
 </body>
 </html>

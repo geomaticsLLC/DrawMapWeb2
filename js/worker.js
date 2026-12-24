@@ -9,8 +9,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=110';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=110';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=111';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=111';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -215,11 +215,11 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 
 // ======================================================================================
 // load
-// Files on the web: the layers with a big Shape file (over LATER_BYTES: the Maine roads and contours) come after the others.
+// Files on the web: the layers with a big Shape file (over LATER_BYTES: the Maine roads, contours, flood zones and conserved lands) come after the others.
 // 'loaded' is sent as soon as the small ones are read, with the big ones empty and marked pending, so the map shows early;
 // 'layerLoaded' follows for each big one ('layerFailed' if it cannot be read).  The map frame is then that of the small
 // layers: the big ones must lie inside it, as in the Maine data, where the towns cover the whole state.
-const LATER_BYTES = 20e6;
+const LATER_BYTES = 8e6;
 const LATER_TRIES = 3;
 let loadId = 0;                         // Raised by each load, so an older one still reading stops.
 const waiting = new Map();              // Layer index -> promise of a layer that is still to come.
@@ -1319,7 +1319,7 @@ function beatsBest(best, d, inside, area) {
   return inside && best.inside && area < best.area;
 }
 
-function findNearest(v, x, y, halves, preferPx, hidden, insidePx) {
+function findNearest(v, x, y, halves, preferPx, hidden, insidePx, reachPx = Infinity) {      // reachPx: features farther than this are not looked at.
   const W = v.width, H = v.height;
   let best = null;
   for (let k = 0; k < layers.length; k++) {
@@ -1330,6 +1330,8 @@ function findNearest(v, x, y, halves, preferPx, hidden, insidePx) {
       for (let f = 0; f < L.featRec.length; f++) {
         const b = 4 * f;
         if (v.ox + fb[b + 2] * v.kx < 0 || v.ox + fb[b] * v.kx > W || v.oy - fb[b + 1] * v.ky < 0 || v.oy - fb[b + 3] * v.ky > H) continue;
+        const reach = reachPx + half;
+        if (v.ox + fb[b + 2] * v.kx < x - reach || v.ox + fb[b] * v.kx > x + reach || v.oy - fb[b + 1] * v.ky < y - reach || v.oy - fb[b + 3] * v.ky > y + reach) continue;
         let bestV = -1, bestVd2 = Infinity, segD = Infinity;
         let spotX = 0, spotY = 0;                     // The place on the line nearest the click.
         let inside = false;                           // Polygons: even-odd count of the rings around the click.
@@ -1443,14 +1445,14 @@ const MAPTIP_CACHE_MAX = 20000;
 
 async function mapTip(m) {
   const hidden = layers.map((_, k) => !m.tips[k]);
-  const best = findNearest(m.view, m.x, m.y, m.halves, 0, hidden);
+  const best = findNearest(m.view, m.x, m.y, m.halves, 0, hidden, m.tolPx, m.tolPx);      // Inside a polygon counts too; a line or point within reach wins.
   if (!best || best.distance > m.tolPx) {
     self.postMessage({ type: 'mapTipResult', id: m.id, result: null });
     return;
   }
   const v = m.view, k = best.layerIndex;
   const anchor = best.featureIndex !== undefined
-    ? { x: best.spotX, y: best.spotY }
+    ? (Math.hypot(best.spotX - m.x, best.spotY - m.y) > m.tolPx + m.halves[k] ? { x: m.x, y: m.y } : { x: best.spotX, y: best.spotY })      // Well inside a polygon: at the mouse.
     : { x: v.ox + best.lon * v.kx, y: v.oy - best.lat * v.ky };
   const key = `${k}:${best.record}`;
   let text = mapTipTexts.get(key);

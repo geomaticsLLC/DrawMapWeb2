@@ -106,7 +106,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  4604
+        "size":  6073
     },
     {
         "name":  "General_Zones.dbf",
@@ -138,6 +138,68 @@
         "name":  "General_Zones.shx",
         "kind":  "file",
         "size":  484
+    },
+    {
+        "name":  "Maine_Conserved_Lands.colors",
+        "kind":  "file",
+        "size":  25872
+    },
+    {
+        "name":  "Maine_Conserved_Lands.cpg",
+        "kind":  "file",
+        "size":  10
+    },
+    {
+        "name":  "Maine_Conserved_Lands.dbf",
+        "kind":  "file",
+        "size":  7917238
+    },
+    {
+        "name":  "Maine_Conserved_Lands.prj",
+        "kind":  "file",
+        "size":  145
+    },
+    {
+        "name":  "Maine_Conserved_Lands.shp",
+        "kind":  "file",
+        "size":  11360820,
+        "hash":  "3d9488d3b7663e35"
+    },
+    {
+        "name":  "Maine_Conserved_Lands.shx",
+        "kind":  "file",
+        "size":  103252
+    },
+    {
+        "name":  "Maine_Flood_Zones.colors",
+        "kind":  "file",
+        "size":  270294
+    },
+    {
+        "name":  "Maine_Flood_Zones.cpg",
+        "kind":  "file",
+        "size":  10
+    },
+    {
+        "name":  "Maine_Flood_Zones.dbf",
+        "kind":  "file",
+        "size":  20672515
+    },
+    {
+        "name":  "Maine_Flood_Zones.prj",
+        "kind":  "file",
+        "size":  145
+    },
+    {
+        "name":  "Maine_Flood_Zones.shp",
+        "kind":  "file",
+        "size":  66445976,
+        "hash":  "fec06e597a969208"
+    },
+    {
+        "name":  "Maine_Flood_Zones.shx",
+        "kind":  "file",
+        "size":  1081004
     },
     {
         "name":  "Maine_geodeticControlPts.dbf",

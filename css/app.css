@@ -295,3 +295,14 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #scTable { border-collapse: collapse; margin: 6px 10px; }
 #scTable td { padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
 #scTable td:first-child { font-weight: 600; }
+
+/* Save or Print Map: the choices at the left, the preview at the right, the buttons below (Cancel last). */
+#saveMapDlg { width: min(800px, 96vw); max-width: 96vw; box-sizing: border-box; }
+.pgBody { display: flex; gap: 14px; }
+.pgChoices { flex: 0 0 200px; display: flex; flex-direction: column; gap: 5px; }
+.pgChoices .pgGap { margin-top: 10px; }
+.pgChoices input[type="text"], .pgChoices select { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-top: 2px; }
+#pgTypeRow[hidden] { display: none; }
+#pgPreview { flex: 1 1 auto; min-width: 0; height: min(420px, 60vh); background: #808080; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#pgState { margin-right: auto; align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pgFrame { position: fixed; left: -10000px; top: 0; width: 10px; height: 10px; border: 0; }
