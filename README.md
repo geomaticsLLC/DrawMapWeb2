@@ -198,6 +198,7 @@ network is. Find Street, Find Address and Counts within a box wait for a layer t
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
 showing the old copy). Your own folder is read from your computer as before, all layers before the map shows.
+
 ## Using it
 
 1. Put `DrawMap_LinesAndPoints.cfg` in the folder that holds your Shape files, or in a folder
