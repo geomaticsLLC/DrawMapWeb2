@@ -440,6 +440,7 @@ LAYER2_MAPTIP_COMMA=F
 | `LAYERn_MAPTIP` | The fields shown, separated by commas. All on one line in the box. |
 | `LAYERn_MAPTIP_COLOR` | The box color, written like `SYMBOL_COLOR` (default: white, like the legend). |
 | `LAYERn_MAPTIP_OPACITY` | How solid the box is, in percent (default: 78, like the legend). |
+| `LAYERn_MAPTIP_SIZE` | The size of the box and its text, in percent, 50 to 300 (default: 100). Only DrawMapWeb2 has this setting. |
 | `LAYERn_MAPTIP_FIELD_NAMES` | `T` shows each field as `NAME: value`; `F` shows only the values, and leaves out empty ones (default `T`). |
 | `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
 | `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. |

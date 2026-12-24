@@ -8,10 +8,10 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=109';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=109';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=109';
-import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=109';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=110';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=110';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=110';
+import { polygonAreaSqMeters, areaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=110';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -35,7 +35,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261224:06';
+const PUBLISHED = '20261224:06.1';
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const ui = {
@@ -54,7 +54,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=109', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=110', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -1976,7 +1976,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=109', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=110', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -3445,7 +3445,7 @@ function updateMapTip(p) {
     const lc = cfg.layers[r.layerIndex];
     const s = fromFrame({ x: r.x, y: r.y });
     if (mapTip && mapTip.text === r.text && mapTip.x === s.x && mapTip.y === s.y) return;
-    mapTip = { text: r.text, x: s.x, y: s.y, key, lift: dotPixels(r.layerIndex) / 2,
+    mapTip = { text: r.text, x: s.x, y: s.y, key, lift: dotPixels(r.layerIndex) / 2, size: lc.mapTipSize,
       back: `rgba(${lc.mapTipColor[0]},${lc.mapTipColor[1]},${lc.mapTipColor[2]},${(lc.mapTipAlpha / 255).toFixed(3)})` };
     invalidate();
   }).catch((err) => {
@@ -3468,9 +3468,10 @@ function fromFrame(p) {
 function drawMapTip() {
   if (!mapTip) return;
   if (mapTip.key !== mapTipViewKey() || dragging || rotating) { mapTip = null; return; }
-  ctx.font = uiFont(MAPTIP_FONT_SCALE);
+  const size = mapTip.size;                    // LAYERn_MAPTIP_SIZE.
+  ctx.font = uiFont(MAPTIP_FONT_SCALE * size);
   ctx.textBaseline = 'middle';
-  const pad = 4 * dpr, padY = 2 * dpr, textH = 15 * dpr * MAPTIP_FONT_SCALE;
+  const pad = 4 * dpr * size, padY = 2 * dpr * size, textH = 15 * dpr * MAPTIP_FONT_SCALE * size;
   const w = Math.ceil(ctx.measureText(mapTip.text).width + 2 * pad), h = Math.ceil(textH + 2 * padY);
   const lift = mapTip.lift + 4 * dpr;
   let x = Math.round(mapTip.x - w / 2), y = Math.round(mapTip.y - lift - h);
@@ -4648,7 +4649,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=109');
+    const m = await import('./testhooks.js?v=110');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate });
     return;
   }

@@ -72,6 +72,7 @@
 //                          within 10 feet of it (not on a phone: it has no mouse).
 //   LAYERn_MAPTIP_COLOR    The box's background color (default WHITE, the LEGEND box's).
 //   LAYERn_MAPTIP_OPACITY  The box's opacity in percent, 0 to 100 (default 78, the LEGEND box's).
+//   LAYERn_MAPTIP_SIZE     The size of the box and its text in percent, 50 to 300 (default 100).  Web only.
 //   LAYERn_MAPTIP_FIELD_NAMES  T (the default): "RD1: MAIN ST"; F: the value only, "MAIN ST".
 //   LAYERn_MAPTIP_COMMA    The fields side by side on one line: T puts ", " between them, F (the
 //   LAYERn_MAPTIP_FORMAT   The MapTip's own wording: each {FIELD} (one of the MAPTIP fields) is
@@ -117,7 +118,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -407,6 +408,14 @@ function readLayer(n, value, errors) {
     const pct = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(to) ? parseFloat(to) : NaN;
     if (!(pct >= 0 && pct <= 100)) errors.push(`${key}_MAPTIP_OPACITY must be a percentage from 0 to 100 (found "${to}").`);
     else layer.mapTipAlpha = Math.round(pct * 2.55);
+  }
+  layer.mapTipSize = 1;                  // _MAPTIP_SIZE: the box and its text, 1 = 100 percent.
+  const ts = value(`${key}_MAPTIP_SIZE`);
+  if (ts) {
+    const pct = /^\d+(\.\d+)?$/.test(ts) ? parseFloat(ts) : NaN;
+    if (!value(`${key}_MAPTIP`)) errors.push(`${key}_MAPTIP_SIZE needs ${key}_MAPTIP.`);
+    else if (!(pct >= 50 && pct <= 300)) errors.push(`${key}_MAPTIP_SIZE must be a percentage from 50 to 300 (found "${ts}").`);
+    else layer.mapTipSize = pct / 100;
   }
   const trueFalse = (k, text, dflt) => {
     const u = text.toUpperCase();
