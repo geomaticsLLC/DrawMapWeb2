@@ -184,7 +184,8 @@ A line that starts with an apostrophe is a comment, so the stubs change nothing.
 the apostrophe and fill in the value (a blank value means no setting); see MapTips, Zoom limits and
 Counts within a box below. LAYER1 and LAYER2 have examples from fields the file already names; the
 other layers' values are blank. The Windows `DrawMap_LinesAndPoints.cfg` has the same stubs, and the
-phone site keeps its own copy of this file, which wins there, so change both to change both maps.
+phone site keeps its own copy of this file, which wins there, so change both to change both maps
+(except `LAYERn_MAPTIP_SIZE`, which only DrawMapWeb2 reads).
 
 To add another data set, make a folder `data/<name>/` with the Shape files (.shp, .shx, .dbf,
 .prj) and a `DrawMap_LinesAndPoints.txt`, run `tools/make-manifest.ps1` (GitHub Pages can't list
@@ -254,7 +255,8 @@ LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  is the same file, contours included (since DrawMapPhone2 version 57).
+  is the same file except for the size of the parcels' MapTip box, contours included (since
+  DrawMapPhone2 version 57).
 
 ### Filled polygons (FILL_COLOR)
 
@@ -445,13 +447,14 @@ LAYER2_MAPTIP_COMMA=F
 | `LAYERn_MAPTIP_COMMA` | `T` puts a comma between the fields; `F` only a space (default `F`). |
 | `LAYERn_MAPTIP_FORMAT` | The box's own wording: each `{FIELD}` (one of the `MAPTIP` fields) is replaced by its value, for example `{RD1} & {RD2}` gives `MAIN ST & ELM ST`. It takes the place of `FIELD_NAMES` and `COMMA`. Extra spaces are dropped, and a feature whose fields are all empty gets no MapTip. A field not in `LAYERn_MAPTIP` is an error. |
 
-The last five need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
+The last six need `LAYERn_MAPTIP`; any other value than `T` or `F` is an error.
 
 - The box shows for the nearest feature within 10 feet on the ground and goes away when the
   mouse moves off it, leaves the map or a button is pressed. Layers that are turned off in the
   legend show no MapTips.
 - The text in the box is smaller than the other text (72%, as in Windows and on the phone), so the
-  box covers little of the map.
+  box covers little of the map. The parcels (LAYER6) of the Maine sample data have a box 1.5 times
+  as big.
 - Each legend row of a layer with MapTips has a speech-bubble button after its check box: gold
   with dots when MapTips are on, white with a red slash when they are off. A click turns them off or on.
 - **Tools ▾ → MapTips ▸** lists the same layers with a check mark for each one that is on, and
