@@ -10,8 +10,8 @@
 //   routeTest  {n}                       -> {lines}  counts and timings only, never street names
 //   driveTimeTest {n}                    -> {lines}  counts and timings only
 
-import { parseGraph, Router, FLAG_EXCLUDED } from './routing.js?v=108';
-import { utmToLatLon, latLonToUtm } from './geo.js?v=108';
+import { parseGraph, Router, FLAG_EXCLUDED } from './routing.js?v=109';
+import { utmToLatLon, latLonToUtm } from './geo.js?v=109';
 
 const MAX_SNAP_METERS = 1000;         // A click farther than this from every drivable road is refused.
 let graph = null, router = null, zone = 0;
@@ -34,16 +34,35 @@ self.onmessage = async (e) => {
   }
 };
 
+/** A file on the web: the copy kept in this browser (found by its hash in files.json, as the Shape files in worker.js), or downloaded and then kept. */
+async function readKept(d) {
+  const key = d.hash && self.caches ? `${d.url}?kept=${d.hash}` : '';
+  let store = null;
+  if (key) {
+    try {
+      store = await caches.open('drawmap-web2-data');
+      const hit = await store.match(key);
+      const kept = hit && await hit.arrayBuffer();
+      if (kept && kept.byteLength === d.size) return kept;
+    } catch { store = null; }           // No storage (for example a private window).
+  }
+  const r = await fetch(d.url, { cache: store ? 'no-store' : 'no-cache' });
+  if (!r.ok) throw new Error(`The road network file cannot be read (${r.status}).`);
+  const buf = await r.arrayBuffer();
+  if (store && buf.byteLength === d.size) {
+    store.put(key, new Response(buf)).then(async () => {
+      for (const old of await store.keys()) if (old.url.split('?')[0] === new URL(d.url, self.location.href).href && !old.url.endsWith('=' + d.hash)) await store.delete(old);
+    }).catch(() => {});                 // No room: it is downloaded again the next time.
+  }
+  return buf;
+}
+
 async function load(m) {
   const t0 = performance.now();
   const d = m.desc;
   let buf;
   if (d.kind === 'file') buf = await d.file.arrayBuffer();
-  else {
-    const r = await fetch(d.url);
-    if (!r.ok) throw new Error(`The road network file cannot be read (${r.status}).`);
-    buf = await r.arrayBuffer();
-  }
+  else buf = await readKept(d);
   graph = parseGraph(buf);
   if (graph.utmZone <= 0) throw new Error('The road network is not in UTM coordinates.');
   zone = graph.utmZone;

@@ -9,8 +9,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=108';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=108';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=109';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=109';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -22,6 +22,8 @@ let searchBox = null;
 self.onmessage = async (e) => {
   const m = e.data;
   try {
+    if (m.type !== 'load' && waiting.has(m.layerIndex)) await waiting.get(m.layerIndex);      // Its layer is still being read.
+    if (m.type === 'countBox') for (const q of m.layers) if (waiting.has(q.k)) await waiting.get(q.k);
     if (m.type === 'load') await load(m);
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
@@ -107,6 +109,89 @@ class SequentialReader {
   }
 }
 
+/** Reads a whole Shape file front to back while it is being downloaded (or read from the copy kept in this browser). */
+class StreamReader {
+  constructor(body, size) {
+    this.body = body.getReader();
+    this.size = size;                   // As given in files.json.
+    this.base = 0;                      // File position of buf[0].
+    this.buf = new Uint8Array(1 << 20);
+    this.view = new DataView(this.buf.buffer);
+    this.len = 0;                       // Bytes in buf.
+    this.off = 0;                       // Current position in buf.
+    this.rested = performance.now();
+  }
+  get position() { return this.base + this.off; }
+  /** Make n bytes available at off; false at the end of the file. */
+  async ensure(n) {
+    if (this.len - this.off >= n) return true;
+    this.buf.copyWithin(0, this.off, this.len);
+    this.base += this.off;
+    this.len -= this.off;
+    this.off = 0;
+    while (this.len < n) {
+      const { done, value } = await this.body.read();
+      if (done) return false;
+      if (this.len + value.length > this.buf.length) {
+        const bigger = new Uint8Array(Math.max(2 * this.buf.length, this.len + value.length));
+        bigger.set(this.buf.subarray(0, this.len));
+        this.buf = bigger;
+        this.view = new DataView(bigger.buffer);
+      }
+      this.buf.set(value, this.len);
+      this.len += value.length;
+    }
+    if (performance.now() - this.rested > 40) {      // Let the worker draw the map or answer a tap now and then.
+      await new Promise((r) => setTimeout(r, 0));
+      this.rested = performance.now();
+    }
+    return true;
+  }
+  /** True once the whole file has been read. */
+  get whole() { return this.base + this.len === this.size; }
+  close() { this.body.cancel().catch(() => {}); }
+}
+
+// The Shape files read from the web are kept in this browser (Cache Storage), so a later visit reads them from the computer
+// and not from the network.  files.json (always asked for again) gives each one's hash (see tools/make-manifest.ps1); a copy is
+// stored under the file's address and hash, so a changed file is downloaded again.  Without room or storage, or without a
+// hash, the file is read from the network each time.
+const STORE = 'drawmap-web2-data';
+
+/** Open a file on the web to read all of it: {reader, fromKept, finish()}.  A whole file comes compressed (about half the size); pieces do not. */
+async function openWhole(desc) {
+  const key = desc.hash && self.caches ? `${desc.url}?kept=${desc.hash}` : '';
+  let store = null, kept = null, body = null;
+  if (key) {
+    try {
+      store = await caches.open(STORE);
+      const hit = await store.match(key);
+      if (hit) body = hit.body;
+    } catch { store = null; }           // No storage (for example a private window).
+  }
+  if (!body) {
+    const r = await fetch(desc.url, { cache: store ? 'no-store' : 'no-cache' });
+    if (!r.ok) throw new Error('Cannot read ' + desc.url + ' (' + r.status + ')');
+    body = r.body;
+    if (store) {
+      const [a, b] = body.tee();
+      body = a;
+      kept = store.put(key, new Response(b)).then(() => true, () => false);     // Stored only when it has come in whole.
+    }
+  }
+  const reader = new StreamReader(body, desc.size);
+  const finish = async () => {          // Nothing waits for this: remove a copy of the wrong size, or older copies of the same file.
+    reader.close();
+    if (!store) return;
+    try {
+      if (kept && !(await kept)) return;
+      if (!reader.whole) await store.delete(key);
+      else if (kept) for (const old of await store.keys()) if (old.url.split('?')[0] === new URL(desc.url, self.location.href).href && !old.url.endsWith('=' + desc.hash)) await store.delete(old);
+    } catch { /* Tidying up is optional. */ }
+  };
+  return { reader, fromKept: !!store && !kept, finish };
+}
+
 class GrowF64 {
   constructor(n) { this.a = new Float64Array(Math.max(16, n)); this.n = 0; }
   push(v) { if (this.n === this.a.length) this.grow(); this.a[this.n++] = v; }
@@ -130,7 +215,27 @@ const LINE_TYPES = [3, 13, 23, 5, 15, 25];
 
 // ======================================================================================
 // load
+// Files on the web: the layers with a big Shape file (over LATER_BYTES: the Maine roads and contours) come after the others.
+// 'loaded' is sent as soon as the small ones are read, with the big ones empty and marked pending, so the map shows early;
+// 'layerLoaded' follows for each big one ('layerFailed' if it cannot be read).  The map frame is then that of the small
+// layers: the big ones must lie inside it, as in the Maine data, where the towns cover the whole state.
+const LATER_BYTES = 20e6;
+const LATER_TRIES = 3;
+let loadId = 0;                         // Raised by each load, so an older one still reading stops.
+const waiting = new Map();              // Layer index -> promise of a layer that is still to come.
+
+const layerInfo = (L, pending) => ({
+  isLine: L.isLine, shapeType: L.shapeType, recordsRead: L.recordsRead, symbolType: L.symbolType,
+  featureCount: L.isLine ? L.featRec.length : L.rec.length,
+  vertexCount: L.isLine ? L.coords.length / 2 : L.rec.length,
+  utmZone: L.utmZone, hasDbf: !!L.dbf,
+  colorSource: L.colorSource || '', classCounts: pending ? [1] : L.classCounts || null,     // [1]: the legend shows the row for the others.
+  hasValues: !!(L.isLine && !L.isPolygon && L.featValue), pending: !!pending,
+});
+
 async function load(m) {
+  const myLoad = ++loadId;
+  waiting.clear();
   mapTipTexts.clear();                  // MapTip texts of the folder opened before.
   countValueCache.clear();              // Counts within a box values of the folder opened before.
   const t0 = performance.now();
@@ -138,18 +243,37 @@ async function load(m) {
   const whole = !m.searchBox;
   layers = [];
   searchBox = null;
-  const n = m.layers.length;
-  for (let k = 0; k < n; k++) {
-    const lc = m.layers[k];
-    const progress = (p) => self.postMessage({ type: 'progress', percent: Math.floor((100 * k + p) / n) });
-    let layer;
+  const n = m.layers.length, all = m.layers.map((_, k) => k), sizes = m.layers.map((lc) => lc.files.shp.size || 0);
+  const web = m.layers.every((lc) => lc.files.shp.kind === 'http');
+  let later = web && whole ? all.filter((k) => sizes[k] > LATER_BYTES) : [];
+  if (later.length === n) later = [];
+  /** Progress over the Shape files of the layers in ks, by their size (local files: each layer counts the same). */
+  const progressOf = (ks) => {
+    const part = new Map(ks.map((k) => [k, 0])), weight = (k) => (web ? sizes[k] : 1), total = ks.reduce((s, k) => s + weight(k), 0) || 1;
+    return (k) => (p) => {
+      if (myLoad !== loadId) throw new Error('Another folder was opened.');
+      part.set(k, p);
+      self.postMessage({ type: 'progress', percent: Math.floor(ks.reduce((s, q) => s + part.get(q) * weight(q), 0) / total) });
+    };
+  };
+  const read = async (k, progress, headOnly) => {
     try {
-      layer = await loadLayer(lc, box, whole, progress);
+      return await loadLayer(m.layers[k], box, whole, progress, headOnly);
     } catch (err) {
-      throw new Error(`${lc.displayName}:\n${(err && err.message) || err}`);
+      throw new Error(`${m.layers[k].displayName}:\n${(err && err.message) || err}`);
     }
-    layers.push(layer);
+  };
+  const first = progressOf(all.filter((k) => !later.includes(k)));
+  let got;
+  try {
+    if (web) got = await Promise.all(all.map((k) => read(k, first(k), later.includes(k))));       // All at the same time.
+    else { got = []; for (const k of all) got.push(await read(k, first(k))); }
+  } catch (err) {
+    if (myLoad !== loadId) return;
+    throw err;
   }
+  if (myLoad !== loadId) return;
+  layers = got;
 
   let extent = m.searchBox;
   if (whole) {
@@ -166,27 +290,62 @@ async function load(m) {
     searchBox: extent,
     frameBox: frame,
     elapsedMs: performance.now() - t0,
-    layers: layers.map((L) => ({
-      isLine: L.isLine, shapeType: L.shapeType, recordsRead: L.recordsRead, symbolType: L.symbolType,
-      featureCount: L.isLine ? L.featRec.length : L.rec.length,
-      vertexCount: L.isLine ? L.coords.length / 2 : L.rec.length,
-      utmZone: L.utmZone, hasDbf: !!L.dbf,
-      colorSource: L.colorSource || '', classCounts: L.classCounts || null,
-      hasValues: !!(L.isLine && !L.isPolygon && L.featValue),
-    })),
+    layers: layers.map((L, k) => layerInfo(L, later.includes(k))),
   });
+
+  // The big layers, one after the other.  A request for one of them waits until it is there (see onmessage).
+  const settle = new Map();
+  for (const k of later) {
+    const p = new Promise((resolve, reject) => settle.set(k, { resolve, reject }));
+    p.catch(() => {});
+    waiting.set(k, p);
+  }
+  const next = progressOf(later);
+  for (const k of later) {
+    for (let tries = 1; ; tries++) {
+      try {
+        const layer = await read(k, next(k));
+        if (myLoad !== loadId) return;
+        layers[k] = layer;
+        waiting.delete(k);
+        settle.get(k).resolve();
+        self.postMessage({ type: 'layerLoaded', layerIndex: k, layer: layerInfo(layer) });
+        break;
+      } catch (err) {
+        if (myLoad !== loadId) return;
+        if (tries < LATER_TRIES) { await new Promise((r) => setTimeout(r, 2000 * tries)); continue; }     // The connection may come back.
+        settle.get(k).reject(err);
+        self.postMessage({ type: 'layerFailed', layerIndex: k, message: err.message });
+        break;
+      }
+    }
+  }
 }
 
-async function loadLayer(lc, box, whole, progress) {
-  const src = openSource(lc.files.shp);
-  if (src.size < 100) throw new Error('Unable to open the Shape file:\nThe file is too short to be a Shape file.');
-  const head = new DataView(await src.read(0, 100));
+/** Read one layer.  headOnly: only what the header says, with no features yet (a big layer that comes later). */
+async function loadLayer(lc, box, whole, progress, headOnly) {
+  const prj = await readAllText(lc.files.prj);      // First: nothing may be waited for while a Shape file is coming in.
+  if (lc.files.shp.kind !== 'http') return readLayer(lc, prj, box, whole, progress, new SequentialReader(openSource(lc.files.shp), 0));
+  if (headOnly) return readLayer(lc, prj, box, whole, progress, new SequentialReader({ ...openSource(lc.files.shp), size: 100 }, 0), true);
+  for (;;) {
+    const { reader, fromKept, finish } = await openWhole(lc.files.shp);
+    let layer = null, error = null;
+    try { layer = await readLayer(lc, prj, box, whole, progress, reader); } catch (err) { error = err; }
+    if (fromKept && !reader.whole) { await finish(); continue; }       // The kept copy is damaged: it is removed, and the file downloaded.
+    finish();
+    if (error) throw error;
+    return layer;
+  }
+}
+
+async function readLayer(lc, prj, box, whole, progress, reader, headOnly) {
+  if (!(await reader.ensure(100))) throw new Error('Unable to open the Shape file:\nThe file is too short to be a Shape file.');
+  const head = reader.view;
   if (head.getInt32(0, false) !== 9994) throw new Error('Unable to open the Shape file:\nThis is not a Shape file (wrong file code).');
   const shapeType = head.getInt32(32, true);
   const shapeName = SHAPE_NAMES[shapeType] || String(shapeType);
   const fileXmax = head.getFloat64(52, true), fileYmax = head.getFloat64(60, true);
 
-  const prj = await readAllText(lc.files.prj);
   const L = {
     name: lc.name, displayName: lc.displayName, isLine: false, shapeType: shapeName,
     utmZone: utmZoneFromPrj(prj),
@@ -211,8 +370,13 @@ async function loadLayer(lc, box, whole, progress) {
     throw new Error(`${lc.name}_SYMBOL_TYPE LINE cannot be used for a POINT layer; use DOT, SQUARE, TRIANGLE, DIAMOND, CROSS or STAR.`);
   }
 
-  const reader = new SequentialReader(src, 100);
-  const total = src.size;
+  if (headOnly) {
+    const none = new Float64Array(0);
+    return Object.assign(L, L.isLine ? { coords: none, partStart: new Int32Array(1), featPart: new Int32Array(1), featRec: new Int32Array(0), featBox: none }
+      : { xy: none, rec: new Int32Array(0) });
+  }
+  reader.off += 100;
+  const total = lc.files.shp.kind === 'file' ? lc.files.shp.file.size : lc.files.shp.size;
   let nextReport = 0;
   const report = () => {
     const p = Math.floor(100 * reader.position / total);

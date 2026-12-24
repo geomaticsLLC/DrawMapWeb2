@@ -5,7 +5,8 @@
 //                          file(name) -> file descriptor;  dir(name) -> folder
 // A file descriptor is something a Web Worker can receive (see openSource in worker.js):
 //   {kind: 'file', file: File}          a file chosen by the user
-//   {kind: 'http', url, size}           test mode only (local test server, see tools/devserver.ps1)
+//   {kind: 'http', url, size, hash}     the published sample data (hash: of a big file kept in this browser, see openWhole in worker.js), or the
+//                                       local test server (tools/devserver.ps1)
 
 /** A folder opened with showDirectoryPicker (Chrome, Edge, Opera). */
 class HandleFolder {
@@ -97,7 +98,7 @@ export class HttpFolder {
     // A files.json entry may give a url: the file is read from there (e.g. the map data of the
     // DrawMap site, so this site keeps only its own DrawMap_LinesAndPoints.txt).
     const url = e && e.url ? new URL(e.url, this.base).href : this.base + encodeURIComponent(name);
-    return { kind: 'http', url, size: e ? e.size : 0 };
+    return { kind: 'http', url, size: e ? e.size : 0, hash: (e && e.hash) || '' };
   }
   async dir(name) {
     return new HttpFolder(this.base + encodeURIComponent(name) + '/', name, this.site);

@@ -22,7 +22,8 @@
     {
         "name":  "Biddeford_2ft_Contours.shp",
         "kind":  "file",
-        "size":  67920172
+        "size":  67920172,
+        "hash":  "e8094b98c51c214a"
     },
     {
         "name":  "Biddeford_2ft_Contours.shx",
@@ -42,7 +43,8 @@
     {
         "name":  "Building_Footprints.shp",
         "kind":  "file",
-        "size":  1925220
+        "size":  1925220,
+        "hash":  "426a7ba492528e25"
     },
     {
         "name":  "Building_Footprints.shx",
@@ -72,7 +74,8 @@
     {
         "name":  "Clifford_Park_Trails.shp",
         "kind":  "file",
-        "size":  8836
+        "size":  8836,
+        "hash":  "9473875c2b128390"
     },
     {
         "name":  "Clifford_Park_Trails.shx",
@@ -92,7 +95,8 @@
     {
         "name":  "Contract_Zones.shp",
         "kind":  "file",
-        "size":  7628
+        "size":  7628,
+        "hash":  "dc71572a017d47b0"
     },
     {
         "name":  "Contract_Zones.shx",
@@ -127,7 +131,8 @@
     {
         "name":  "General_Zones.shp",
         "kind":  "file",
-        "size":  146604
+        "size":  146604,
+        "hash":  "569ffbc7986ae4b0"
     },
     {
         "name":  "General_Zones.shx",
@@ -147,7 +152,8 @@
     {
         "name":  "Maine_geodeticControlPts.shp",
         "kind":  "file",
-        "size":  273296
+        "size":  273296,
+        "hash":  "cf3fea9339a2564f"
     },
     {
         "name":  "Maine_geodeticControlPts.shx",
@@ -177,12 +183,14 @@
     {
         "name":  "ME_E911ROADS.rgraph",
         "kind":  "file",
-        "size":  31214156
+        "size":  31214156,
+        "hash":  "0754bb058828bb4b"
     },
     {
         "name":  "ME_E911ROADS.shp",
         "kind":  "file",
-        "size":  58886360
+        "size":  58886360,
+        "hash":  "78f44a9720554a5b"
     },
     {
         "name":  "ME_E911ROADS.shx",
@@ -202,7 +210,8 @@
     {
         "name":  "ME_INTERSECTIONS.SHP",
         "kind":  "file",
-        "size":  2604828
+        "size":  2604828,
+        "hash":  "15e15c05e27ebe3a"
     },
     {
         "name":  "ME_INTERSECTIONS.SHX",
@@ -222,7 +231,8 @@
     {
         "name":  "ME_Towns.shp",
         "kind":  "file",
-        "size":  6126736
+        "size":  6126736,
+        "hash":  "34b45507c931c132"
     },
     {
         "name":  "ME_Towns.shx",
@@ -242,7 +252,8 @@
     {
         "name":  "Overlay_Zones.shp",
         "kind":  "file",
-        "size":  871056
+        "size":  871056,
+        "hash":  "85062b2a8f6d583d"
     },
     {
         "name":  "Overlay_Zones.shx",
@@ -262,7 +273,8 @@
     {
         "name":  "Parcel_Map-Block-Lot_ID.shp",
         "kind":  "file",
-        "size":  240592
+        "size":  240592,
+        "hash":  "a296593bd7bda886"
     },
     {
         "name":  "Parcel_Map-Block-Lot_ID.shx",
@@ -282,7 +294,8 @@
     {
         "name":  "Parcels.shp",
         "kind":  "file",
-        "size":  1968376
+        "size":  1968376,
+        "hash":  "fdfdf3c15034841f"
     },
     {
         "name":  "Parcels.shx",
