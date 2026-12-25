@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=117';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=117';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=117';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=117';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=117';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=118';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=118';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=118';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=118';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=118';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261225:10';
+const PUBLISHED = '20261225:10.1';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=117', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=118', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2039,7 +2039,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=117', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=118', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2072,15 +2072,14 @@ async function startRouting(c) {
     return;
   }
   setTitles('Loading the road network...');
-  const base = loadStatus;
-  setStatus(base + '   Loading the road network...');
+  setStatus(loadStatus + '   Loading the road network...');
   let res;
   try {
     res = await routeRequest('load', { desc: c.routing.desc, penaltyFactor: c.routing.penaltyFactor });
   } catch (err) {
     if (myLoad !== routeLoadId) return;
     setTitles('Not available: ' + err.message);
-    setStatus(base + '   Routing NOT available.');
+    setStatus(loadStatus + '   Routing NOT available.');
     showMessage('DrawMap - routing', 'The road network could not be loaded:\n' + err.message);
     return;
   }
@@ -2091,6 +2090,7 @@ async function startRouting(c) {
   ui.rings.title = 'Left-click a point and tick 5 to 10 and/or 10 to 15 minutes: the roads you reach only in that time are shaded';
   ui.route.title = 'Fastest route: left-click the start, then the stop';
   ui.multiStop.title = 'Fastest route: left-click the start, then each stop; right-click finishes the route';
+  const base = loadStatus;             // Now, not at the start: START_OFF layers may have arrived meanwhile and changed it.
   loadStatus = base + `   Routing ready (${(res.ms / 1000).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s).`;
   if (ui.status.textContent.startsWith(base)) setStatus(loadStatus);
 }
@@ -5074,7 +5074,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=117');
+    const m = await import('./testhooks.js?v=118');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }
