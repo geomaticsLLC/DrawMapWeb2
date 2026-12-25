@@ -274,8 +274,8 @@ LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  is the same file except that it has no lakes, rivers or small streams, and for the size of the parcels' MapTip box, contours included (since
-  DrawMapPhone2 version 57).
+  has the same settings, contours included, except that it has no lakes, rivers or small streams, no
+  parcel shading, and the normal size of the parcels' MapTip box.
 
 ### Filled polygons (FILL_COLOR)
 
