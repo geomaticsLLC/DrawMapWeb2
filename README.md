@@ -17,6 +17,10 @@ the same tools as the Windows DrawMap:
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
+- What's Here (**Tools ▾ → Find ▸ → What's Here**): click a spot on the map and a small window lists what is there: the
+  latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
+  town, zones, building, flood zone, conserved land and water the spot is in. Layers that are turned off are searched
+  too; point layers are not. Each click makes a new list; Cancel, Esc or another tool ends it (settings: see below)
 - Find a street (**Tools ▾ → Find ▸ → Street…**): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
   is highlighted in yellow until Esc or the next Find.
@@ -125,6 +129,8 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 4. MapTips ▸ (only when a layer has `LAYERn_MAPTIP`), Bookmarks…, Markups…, Save or Print Map…
 
 **Measure ▸** holds Distance and Area by polygon.
+
+**Find ▸** has What's Here first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
 **Show ▸** has three groups, separated by lines: Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
@@ -503,6 +509,26 @@ not drawn or labelled, and ID, MapTips and Street View skip it; its check box st
 its name in the legend turns gray. Find still finds its features. Each value must be a number
 greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
+### What's Here (WHATS_HERE)
+
+**Tools ▾ → Find ▸ → What's Here** (Windows and web; not the phone version) works without any settings: for each
+layer it shows the feature's MapTip, or else the first field whose name looks like a name (such as TOWN or ZONE), or
+else just `yes`. Two settings choose what it shows:
+
+```
+LAYER4_WHATS_HERE=Property_L, LinkID:Map-Block-Lot, LUZone:Zone, CALC_ACRES
+LAYER4_WHATS_HERE_LABEL=Parcel
+```
+
+| Setting | Meaning |
+|---|---|
+| `LAYERn_WHATS_HERE` | The DBF fields to show, separated by commas, each with a word before its value if you like (`FIELD:word`). `CALC_ACRES` is the area calculated from the shape. A blank field is left out. |
+| `LAYERn_WHATS_HERE_LABEL` | The word that starts the layer's line. Without it the Shape file's name is used. |
+
+- Polygon layers list the polygon the spot is in, line layers (with `MAPTIP` or `WHATS_HERE`) the nearest line within
+  500 feet. The last line names the polygon layers that have nothing there.
+- Right after the page opens, the first list waits until the big layers have been read.
+
 ### Counts within a box (COUNT_GROUP, COUNT_SUM)
 
 **Tools ▾ → Show ▸ → Counts within a box** (Windows and web; not the phone version) counts the features
@@ -677,7 +703,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 |---|---|
 | `index.html`, `css/app.css` | The page. |
 | `js/app.js` | Toolbar, map view, mouse and keyboard, ID, Measure, Window, Drag, scale bar, north arrow. |
-| `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
+| `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID and What's Here, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
 | `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
 | `js/areatools.js` | The area calculations of Area by polygon and of ID (Calculated area, as `PolygonAreas.vb` in DrawMapPC2), and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
 | `js/routing.js`, `js/routeworker.js` | The road network: Route and the two time areas. They run in their own Web Worker. |

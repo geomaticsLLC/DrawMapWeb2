@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=115';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=115';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=115';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=115';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=115';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=116';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=116';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=116';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=116';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=116';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261225:08';
+const PUBLISHED = '20261225:09';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -49,13 +49,13 @@ const ui = {
   pans: [...document.querySelectorAll('[data-pan]')],
   prompt: $('prompt'), measureLive: $('measureLive'), start: $('startPanel'),
   route: $('btnRoute'), multiStop: $('btnMultiStop'), driveTime: $('btnDriveTime'), rings: $('btnRings'),
-  count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), google: $('btnGoogle'), streetView: $('btnStreetView'),
+  count: $('btnCount'),  area: $('btnArea'), latLon: $('btnLatLon'), copyLatLon: $('btnCopyLatLon'), elevation: $('btnElevation'), whatsHere: $('btnWhatsHere'), google: $('btnGoogle'), streetView: $('btnStreetView'),
   status: $('statusText'), progress: $('progress'), coords: $('coordText'),
   rotate: $('btnRotate'), rotateDeg: $('rotateDeg'), rotateBox: $('rotateBox'),
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=115', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=116', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -125,6 +125,7 @@ let lastLatText = '', lastLonText = '';
 let copyMode = false;                 // Copy Lat Lon: the next click on the map copies its latitude and longitude.
 let streetViewMode = false;           // Launch Street View: a click on a street opens Google Street View there.
 let streetViewBusy = false;
+let whatsMode = false;                // Find > What's Here: a click on the map lists what is there.
 let elevMode = false;                 // Show > Elevation: a click on the map gives the height there.
 const ELEV_PROMPT = 'Elevation: left-click a spot on the map to see its height.  Esc, Cancel or another tool ends Elevation.';
 const COPY_PROMPT = 'Lat-Lon: left-click a spot on the map to copy its latitude and longitude.  Esc, Cancel or another tool ends Lat-Lon.';
@@ -357,6 +358,7 @@ function resetMap() {
   if (driveMode) setDriveMode(false);
   if (streetViewMode) setStreetViewMode(false);
   if (elevMode) setElevMode(false);
+  if (whatsMode) setWhatsMode(false);
   clearDriveArea();
   goTo = null;                         // Lat, Lon dot.
   routeReady = false;
@@ -456,7 +458,7 @@ function setZoom(z) {
   const loaded = !!data;
   ui.zoomIn.disabled = !(loaded && zoomFactor < MAX_ZOOM);
   ui.zoomOut.disabled = !(loaded && zoomFactor > MIN_ZOOM);
-  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
+  for (const b of [ui.shortcuts, ui.full, ui.zoomWindow, ui.drag, ui.id, ui.tools, ui.measure, ui.area, ui.count, ui.whatsHere, ui.latLon, ui.copyLatLon, ui.bookmarks, ui.markups, ui.saveMap, ui.google, ui.streetView, ...ui.pans]) b.disabled = !loaded;
   for (const b of ui.findItems.querySelectorAll('button')) b.disabled = !loaded || !!b.dataset.notSetUp;
   ui.elevation.disabled = !loaded || profileLayer() < 0;        // Elevation needs a contour layer.
   for (const b of [ui.route, ui.multiStop, ui.driveTime, ui.rings]) b.disabled = !(loaded && routeReady);
@@ -1636,7 +1638,7 @@ function drawLegend(R) {
 // ======================================================================================
 // Modes: ID, Distance, Window and Drag exclude each other.
 function setCursor() {
-  canvas.classList.toggle('cross', idMode || measureMode || zoomWindowMode || routeMode || copyMode || markupMode || driveMode || streetViewMode || elevMode || countMode);
+  canvas.classList.toggle('cross', idMode || measureMode || zoomWindowMode || routeMode || copyMode || markupMode || driveMode || streetViewMode || elevMode || whatsMode || countMode);
   canvas.classList.toggle('grab', dragMode || rotateMode);
 }
 
@@ -2037,7 +2039,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=115', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=116', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2928,6 +2930,7 @@ canvas.addEventListener('pointerup', (e) => {
     else if (routeMode && !lastDragMoved) routeClick(p);
     else if (copyMode && !lastDragMoved && data) copyLatLonAt(p);
     else if (elevMode && !lastDragMoved && data) elevationClick(p);
+    else if (whatsMode && !lastDragMoved && data) whatsHereClick(p);
     else if (markupMode && !lastDragMoved && data) markupClick(p);
     else if (driveMode && !lastDragMoved && data) driveClick(p);
     else if (streetViewMode && !lastDragMoved && data) streetViewClick(p);
@@ -2989,6 +2992,7 @@ document.addEventListener('keydown', (e) => {
   else if (idMode) setIdMode(false);
   else if (copyMode) setCopyMode(false);
   else if (elevMode) setElevMode(false);
+  else if (whatsMode) setWhatsMode(false);
   else if (countMode) setCountMode(false);               // Counts within a box: end it and remove the box.
   else if (streetViewMode) setStreetViewMode(false);
   else if (driveMode) escapeDrive();
@@ -4432,6 +4436,7 @@ function endOtherTools(keep) {
   if (markupMode && keep !== ui.markups) setMarkupMode(false);
   if (streetViewMode && keep !== ui.streetView) setStreetViewMode(false);
   if (elevMode && keep !== ui.elevation) setElevMode(false);
+  if (whatsMode && keep !== ui.whatsHere) setWhatsMode(false);
   if (toolWin && toolWin.button !== keep) closeToolWin();
   if (rotateMode && keep !== ui.rotate) setRotateMode(false);
 }
@@ -4470,6 +4475,7 @@ function endShowTool() {
   if (kind === 'measure' && measureMode) setMeasureMode(false);
   else if (kind === 'copy' && copyMode) setCopyMode(false);
   else if (kind === 'elev' && elevMode) setElevMode(false);
+  else if (kind === 'whats' && whatsMode) setWhatsMode(false);
   else if (kind === 'count' && countMode) setCountMode(false);
   else if (kind === 'route' && routeMode) setRouteMode(false);
   else if (kind === 'drive' && driveMode) setDriveMode(false);
@@ -4961,6 +4967,60 @@ async function elevationClick(p) {
 }
 ui.elevation.onclick = () => { closeToolsMenu(); if (data) setElevMode(!elevMode); };
 
+// ---- Find > What's Here (as DrawMapPC2's MainForm.WhatsHere.vb): each click lists what is at the spot ----
+// The polygon of every polygon layer the spot is in, the nearest line of the line layers with MAPTIP or
+// WHATS_HERE, and the elevation, also from layers that are turned off: worker.js, whatsHere.
+const WHATS_PROMPT = "What's Here: left-click a spot on the map to list what is there.  Esc, Cancel or another tool ends it.";
+const WHATS_HINT = 'Left-click a spot on the map: the parcel, street, town, zones, water and elevation there are listed, also from ' +
+  "layers that are turned off.  Each click makes a new list.  Cancel or Esc ends What's Here.";
+let whatsBusy = false;
+function setWhatsMode(on) {
+  if (on) endOtherTools(ui.whatsHere);   // First: ending a tool clears the prompt.
+  whatsMode = on;
+  ui.whatsHere.setAttribute('aria-pressed', String(on));
+  if (on) showPrompt(WHATS_PROMPT);
+  else if (ui.prompt.textContent.startsWith("What's Here:")) showPrompt('');
+  if (on) openShowWin('whats', "What's Here", WHATS_HINT);
+  else closeShowWin('whats');
+  setCursor();
+}
+/** The lines of the list for a spot: the position, the elevation, one line per layer, and the layers with nothing there. */
+async function whatsHereLines(lat, lon) {
+  const r = await request('whatsHere', { lat, lon, contours: profileLayer(), layers: cfg.layers.map((lc) => ({
+    fields: lc.whatsHere, contour: lc.indexEvery > 0,
+    label: lc.whatsHereLabel || lc.shapePath.split(/[\\/]/).pop().replace(/\.[^.]*$/, '').replace(/_/g, ' '),
+    tip: lc.mapTipFields.length ? { fields: lc.mapTipFields, fieldNames: lc.mapTipFieldNames, comma: lc.mapTipComma, format: lc.mapTipFormat } : null,
+  })) });
+  const lines = [latLonText(lat, lon)];
+  if (r.height) lines.push(`Elevation:  ${heightText(r.height)}`);
+  for (const x of r.found) lines.push(`${x.label}:  ${x.text}${x.feet === undefined ? '' : `  (${Math.round(x.feet).toLocaleString()} ft away)`}`);
+  if (r.none.length) lines.push(`Nothing here from:  ${r.none.join(', ')}`);
+  return lines;
+}
+async function whatsHereClick(p) {
+  if (whatsBusy || mapScale <= 0) return;
+  const ll = screenToLatLon(p);
+  goTo = { lat: ll.lat, lon: ll.lon };
+  invalidate();
+  setShowText('Looking...');
+  whatsBusy = true;
+  let lines;
+  try {
+    lines = await whatsHereLines(ll.lat, ll.lon);
+  } catch (err) {
+    if (whatsMode) setShowText('');
+    showMessage("What's Here", err.message);
+    return;
+  } finally {
+    whatsBusy = false;
+  }
+  if (!whatsMode) return;               // Ended meanwhile.
+  setShowText(lines.join('\n'));
+  $('showText').scrollTop = 0;          // From the top, not the end.
+  setStatus(`What's Here:  ${lines[0]}`);
+}
+ui.whatsHere.onclick = () => { closeToolsMenu(); if (data) setWhatsMode(!whatsMode); };
+
 document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('#toolsWrap')) return;
   if (!ui.toolsMenu.hidden) closeToolsMenu();
@@ -5011,7 +5071,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=115');
+    const m = await import('./testhooks.js?v=116');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

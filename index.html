@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="published" content="20261225:08">
+  <meta name="published" content="20261225:09">
   <title>DrawMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffffcc'/%3E%3Cpath d='M1 12 L6 6 L10 9 L15 3' stroke='gray' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='6' cy='6' r='1.6' fill='red'/%3E%3Ccircle cx='10' cy='9' r='1.6' fill='red'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/app.css?v=115">
+  <link rel="stylesheet" href="css/app.css?v=116">
 </head>
 <body>
   <div id="toolbar" role="toolbar" aria-label="Map tools">
@@ -48,6 +48,8 @@
         <div class="subWrap">
           <button class="menuItem subHead" type="button" aria-haspopup="menu">Find</button>
           <div class="subMenu" role="menu">
+            <button id="btnWhatsHere" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Click a spot on the map to list the parcel, street, town, zones, water and elevation there" disabled>What's Here</button>
+            <hr class="menuSep" role="separator">
             <div id="findItems"></div>
             <hr class="menuSep" role="separator">
             <button id="btnLatLon" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Go to a latitude and longitude (or a pasted Google Maps address)" disabled>Lat-Lon&hellip;</button>
@@ -283,6 +285,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=115"></script>
+  <script type="module" src="js/app.js?v=116"></script>
 </body>
 </html>

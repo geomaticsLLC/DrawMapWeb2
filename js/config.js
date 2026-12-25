@@ -85,6 +85,10 @@
 //                          DBF field (one field, e.g. ZONE), with a count for each value.
 //   LAYERn_COUNT_SUM       Counts within a box totals these number fields (e.g. ACRES), for the layer and per
 //                          COUNT_GROUP value.  Without either, the layer gets a plain count.
+//   LAYERn_WHATS_HERE      What Find > What's Here lists for this layer: DBF fields, each with a word before it
+//                          if you like, e.g. LinkID:Map-Block-Lot, CALC_ACRES (the area from the shape).
+//                          Default: the layer's MapTip, else a name field.  Polygon and line layers.  As DrawMapPC2.
+//   LAYERn_WHATS_HERE_LABEL  The word that starts its line, e.g. Parcel (default: the Shape file's name).
 //   LAYERn_MIN_SCALE       The layer is drawn only at this many feet to the inch or more (zoomed out).
 //   LAYERn_MAX_SCALE       The layer is drawn only at this many feet to the inch or less (zoomed in),
 //                          e.g. 2000 for parcels.  Outside its scales a layer is not drawn, labelled,
@@ -120,7 +124,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM|_WHATS_HERE|_WHATS_HERE_LABEL)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -464,6 +468,14 @@ function readLayer(n, value, errors) {
       else layer.mapTipFormat = tf;
     }
   }
+  // LAYERn_WHATS_HERE: FIELD or FIELD:word, separated by commas (the fields are checked at the click), and its label.
+  layer.whatsHere = [];
+  for (const item of value(`${key}_WHATS_HERE`).split(',').map((s) => s.trim()).filter(Boolean)) {
+    const at = item.indexOf(':'), field = (at < 0 ? item : item.slice(0, at)).trim();
+    if (/^[A-Za-z0-9_]{1,11}$/.test(field)) layer.whatsHere.push({ field, label: at < 0 ? '' : item.slice(at + 1).trim() });
+    else errors.push(`${key}_WHATS_HERE must be DBF field names separated by commas, each with a word after a colon if you like (found "${item}").`);
+  }
+  layer.whatsHereLabel = value(`${key}_WHATS_HERE_LABEL`);
   // LAYERn_COUNT_GROUP (one field) and _COUNT_SUM (number fields): Tools > Show > Counts within a box
   // lists the features in the box by that field, with totals (checked against the DBF when counted).
   const cg = fieldList('_COUNT_GROUP');

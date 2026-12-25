@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, SQ_METERS_PER_ACRE } from './areatools.js?v=115';
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=115';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=115';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=116';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=116';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=116';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -25,7 +25,9 @@ self.onmessage = async (e) => {
   try {
     if (m.type !== 'load' && waiting.has(m.layerIndex)) await waiting.get(m.layerIndex);      // Its layer is still being read.
     if (m.type === 'countBox') for (const q of m.layers) if (waiting.has(q.k)) await waiting.get(q.k);
+    if (m.type === 'whatsHere') await Promise.all([...waiting.values()]);
     if (m.type === 'load') await load(m);
+    else if (m.type === 'whatsHere') await whatsHere(m);
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
@@ -1436,6 +1438,11 @@ function nearestOnSegment(x, y, ax, ay, bx, by) {
 // ======================================================================================
 // record (ID button): one DBF record as [{name, value}].
 async function record(m) {
+  self.postMessage({ type: 'recordResult', id: m.id, ...await readRecord(m) });
+}
+
+/** One DBF record: {fields: [{name, value}], deleted, numRecords}. */
+async function readRecord(m) {
   const L = layers[m.layerIndex];
   if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
   const src = openSource(L.dbf);
@@ -1450,7 +1457,7 @@ async function record(m) {
     name: f.name,
     value: hd.decoder.decode(bytes.subarray(f.offset, f.offset + f.length)).replace(/\0/g, '').trim(),
   }));
-  self.postMessage({ type: 'recordResult', id: m.id, fields, deleted: bytes[0] === 0x2a, numRecords: hd.numRecords });
+  return { fields, deleted: bytes[0] === 0x2a, numRecords: hd.numRecords };
 }
 
 // ======================================================================================
@@ -2061,6 +2068,10 @@ function profile(m) {
 const HEIGHT_REACH_FT = 3000;
 const HEIGHT_LINES = 36;                // Each gives two opposite directions.
 function pointHeight(m) {
+  self.postMessage({ type: 'pointHeightResult', id: m.id, ...heightAt(m) });
+}
+
+function heightAt(m) {
   const L = layers[m.k];
   if (!L || !L.featValue) throw new Error('The layer has no contour values.');
   const C = L.coords, nf = L.featRec.length, phi = m.lat * Math.PI / 180;
@@ -2094,18 +2105,128 @@ function pointHeight(m) {
       if (r < dist[k]) { dist[k] = r; elevs[k] = val[i]; }
     }
   }
-  const reply = (found, elev, lo, hi) => self.postMessage({ type: 'pointHeightResult', id: m.id, found, elev, lo, hi });
+  const reply = (found, elev, lo, hi) => ({ found, elev, lo, hi });
   let near = -1, seen = 0, gap = 0, run = 0;
   for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT) { seen++; if (near < 0 || dist[k] < dist[near]) near = k; }
-  if (near < 0) { reply('none'); return; }
-  if (dist[near] <= 1) { reply('on', elevs[near]); return; }
+  if (near < 0) return reply('none');
+  if (dist[near] <= 1) return reply('on', elevs[near]);
   for (let k = 0; k < 2 * n; k++) { run = dist[k % n] <= HEIGHT_REACH_FT ? 0 : run + 1; gap = Math.max(gap, run); }
-  if (seen < n / 2 || gap >= n / 3) { reply('none'); return; }          // Open on one side: do not guess.
+  if (seen < n / 2 || gap >= n / 3) return reply('none');          // Open on one side: do not guess.
   let other = -1;
   for (let k = 0; k < n; k++) if (dist[k] <= HEIGHT_REACH_FT && elevs[k] !== elevs[near] && (other < 0 || dist[k] < dist[other])) other = k;
-  if (other < 0) { reply('one', elevs[near]); return; }
+  if (other < 0) return reply('one', elevs[near]);
   const e1 = elevs[near], e2 = elevs[other];
-  reply('between', e1 + (e2 - e1) * dist[near] / (dist[near] + dist[other]), Math.min(e1, e2), Math.max(e1, e2));
+  return reply('between', e1 + (e2 - e1) * dist[near] / (dist[near] + dist[other]), Math.min(e1, e2), Math.max(e1, e2));
+}
+
+// ======================================================================================
+// whatsHere (Tools > Find > What's Here, as DrawMapPC2's MainForm.WhatsHere.vb): what is at (m.lat, m.lon).
+// m.layers has {label, fields, tip, contour} per layer.  Polygon layers: the polygons the spot is in; line
+// layers with MAPTIP or WHATS_HERE (not contours): the nearest line with a text within WHATS_REACH_FT.  Point
+// layers are left out.  Replies {height, found: [{label, text, feet}], none: [labels of polygon layers with nothing]}.
+const WHATS_REACH_FT = 500;
+const WHATS_MOST = 4;                   // Overlapping polygons of one layer listed.
+const NAME_WORDS = ['NAME', 'TOWN', 'ZONE', 'ZONING', 'LABEL', 'DESCR', 'TYPE'];
+
+async function whatsHere(m) {
+  const none = [];
+  const rows = await Promise.all(m.layers.map(async (q, k) => {
+    const L = layers[k];
+    if (!L || !L.isLine) return null;
+    if (L.isPolygon) {
+      const at = polygonsAt(L, m.lat, m.lon);
+      if (!at.length) { none[k] = q.label; return null; }
+      const texts = [...new Set(await Promise.all(at.slice(0, WHATS_MOST).map((f) => whatsText(k, f, q))))];
+      if (at.length > WHATS_MOST) texts.push(`${at.length - WHATS_MOST} more`);
+      return { label: q.label, text: texts.join(';  ') };
+    }
+    if (q.contour || (!q.fields.length && !q.tip)) return null;
+    for (const { f, feet } of linesNear(L, m.lat, m.lon)) {
+      const text = await whatsText(k, f, q, true);
+      if (text) return { label: q.label, text, feet };
+    }
+    return null;
+  }));
+  self.postMessage({ type: 'whatsHereResult', id: m.id, found: rows.filter(Boolean), none: none.filter(Boolean),
+    height: m.contours >= 0 ? heightAt({ k: m.contours, lat: m.lat, lon: m.lon }) : null });
+}
+
+/** The polygons of L that hold (lat, lon), the smallest box first.  Holes do not count. */
+function polygonsAt(L, lat, lon) {
+  const C = L.coords, B = L.featBox, found = [];
+  for (let f = 0; f < L.featRec.length; f++) {
+    const b = 4 * f;
+    if (lon < B[b] || lon > B[b + 2] || lat < B[b + 1] || lat > B[b + 3]) continue;
+    let inside = false;
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+      let q = L.partStart[p + 1] - 1;
+      for (let i = L.partStart[p]; i < L.partStart[p + 1]; i++) {
+        const px = C[2 * i], py = C[2 * i + 1], qx = C[2 * q], qy = C[2 * q + 1];
+        if ((py > lat) !== (qy > lat) && lon < qx + (lat - qy) * (px - qx) / (py - qy)) inside = !inside;
+        q = i;
+      }
+    }
+    if (inside) found.push({ f, size: (B[b + 2] - B[b]) * (B[b + 3] - B[b + 1]) });
+  }
+  return found.sort((a, b) => a.size - b.size).map((x) => x.f);
+}
+
+/** The lines of L within WHATS_REACH_FT of (lat, lon), the nearest first: [{f, feet}]. */
+function linesNear(L, lat, lon) {
+  const C = L.coords, B = L.featBox, phi = lat * Math.PI / 180, near = [];
+  const ftY = (111132.954 - 559.822 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi)) / 0.3048;
+  const ftX = (111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi) + 0.118 * Math.cos(5 * phi)) / 0.3048;
+  const rx = WHATS_REACH_FT / ftX, ry = WHATS_REACH_FT / ftY;
+  for (let f = 0; f < L.featRec.length; f++) {
+    const b = 4 * f;
+    if (B[b + 2] < lon - rx || B[b] > lon + rx || B[b + 3] < lat - ry || B[b + 1] > lat + ry) continue;
+    let feet = Infinity;
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+      for (let i = L.partStart[p] + 1; i < L.partStart[p + 1]; i++) {
+        const x0 = (C[2 * i - 2] - lon) * ftX, y0 = (C[2 * i - 1] - lat) * ftY;
+        const [x, y] = nearestOnSegment(0, 0, x0, y0, (C[2 * i] - lon) * ftX, (C[2 * i + 1] - lat) * ftY);
+        feet = Math.min(feet, Math.hypot(x, y));
+      }
+    }
+    if (feet <= WHATS_REACH_FT) near.push({ f, feet });
+  }
+  return near.sort((a, b) => a.feet - b.feet || b.f - a.f);
+}
+
+/** What is shown for feature f of layer k: its WHATS_HERE fields, else its MapTip, else a name field, else "yes".  '' for a line without a MapTip. */
+async function whatsText(k, f, q, isLine) {
+  const L = layers[k], rec = L.featRec[f];
+  if (!q.fields.length && q.tip) return (await mapTipText(k, rec, q.tip) || '').trim() || (isLine ? '' : 'yes (no name)');
+  let r;
+  try {
+    r = await readRecord({ layerIndex: k, record: rec });
+  } catch (err) {
+    return err.message;
+  }
+  if (!q.fields.length) {
+    for (const word of NAME_WORDS) {
+      const hit = r.fields.filter((x) => x.value && x.name.toUpperCase().includes(word)).sort((a, b) => a.name.length - b.name.length)[0];      // TOWN before TOWNCODE.
+      if (hit) return hit.value;
+    }
+    return 'yes';
+  }
+  const bits = [];
+  for (const w of q.fields) {
+    let value = '';
+    if (w.field.toUpperCase() === 'CALC_ACRES') {
+      if (L.isPolygon) {
+        const parts = [];
+        for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) parts.push(L.coords.subarray(2 * L.partStart[p], 2 * L.partStart[p + 1]));
+        value = featureAreaText(featureAreaSqMeters(parts));
+      }
+    } else {
+      const hit = r.fields.find((x) => x.name.toUpperCase() === w.field.toUpperCase());
+      if (!hit) return `the .DBF file has no field ${w.field} (${L.name}_WHATS_HERE)`;
+      value = hit.value;
+    }
+    if (value) bits.push((w.label ? `${w.label} ` : '') + value);
+  }
+  return bits.join(', ') || 'yes (its fields are blank)';
 }
 
 // ======================================================================================
