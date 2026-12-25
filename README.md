@@ -8,47 +8,46 @@ the same tools as the Windows DrawMap:
 
 - Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
 - the pan buttons, mouse-wheel zoom and dragging
-- ID (at the top of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop.
+- ID (**Tools ▾ → ID**), which shows a feature's DBF record; choose ID again or press Esc to stop.
   Click near a point or line, or anywhere inside a polygon: a point or line within a few pixels of the click
   still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
 - MapTips: rest the mouse on a road or point, or inside an area such as a flood zone, of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
-- Find Street (on the **Tools** menu): type a street name, or part of one, and press Enter. One
+- Find a street (**Tools ▾ → Find ▸ → Street…**): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
   is highlighted in yellow until Esc or the next Find.
-- Find Intersection (on the **Tools** menu): type two street names separated by `&`, for example
+- Find an intersection (**Tools ▾ → Find ▸ → Intersection…**): type two street names separated by `&`, for example
   `MAIN ST & ELM`, to zoom to where they meet. One name lists every intersection on that street.
-- Find Address (on the **Tools** menu): type a house number and street, for example `25 MAIN ST`,
+- Find an address (**Tools ▾ → Find ▸ → Address…**): type a house number and street, for example `25 MAIN ST`,
   with `, TOWN` after it if the street is in more than one town. The road segment whose number
   range holds it is highlighted in yellow. A red dot marks the house: at the number's share of the
   way along the segment, 20 feet from the centerline at a right angle, on the side of the street
   whose range holds the number (odd and even numbers each on their own side).
-- Manage Bookmarks (on the **Tools** menu): save the current map view under a name and zoom back to it
+- Bookmarks (**Tools ▾ → Bookmarks…**): save the current map view under a name and zoom back to it
   later with one click. Bookmarks are kept between sessions, so they are still there the next
-  time you open the page (see [Manage Bookmarks](#manage-bookmarks-saved-map-views) below).
-- Manage Markups (on the **Tools** menu): your own points and lines, each with a text, drawn on the
+  time you open the page (see [Bookmarks](#bookmarks-saved-map-views) below).
+- Markups (**Tools ▾ → Markups…**): your own points and lines, each with a text, drawn on the
   map in magenta. Click one in the list to go back to it at the scale it was made at (see
-  [Manage Markups](#manage-markups-your-own-points-and-lines) below).
-- Save or Print Map (on the **Tools** menu): puts the map now on the screen on a page with a title, legend, scale and
+  [Markups](#markups-your-own-points-and-lines) below).
+- Save or Print Map (**Tools ▾ → Save or Print Map…**): puts the map now on the screen on a page with a title, legend, scale and
   north arrow, and saves it as a PDF or PNG file or prints it (see [Save or Print Map](#save-or-print-map) below).
-- Launch Google Map (**Tools ▾ → Show ▸ → Google ▸ → Map**): opens Google Maps in a new tab at the center of the map, at
+- Google Map (**Tools ▾ → Show ▸ → Google ▸ → Map**): opens Google Maps in a new tab at the center of the map, at
   about the same scale. Google uses whole zoom levels only, so its scale is within about 1.4
   times DrawMap's. This sends the map center to Google; nothing else leaves your computer.
   To come back to where you are in Google Maps, see
   [Copying a location from Google Maps](#copying-a-location-from-google-maps) below.
-- Launch Street View (**Tools ▾ → Show ▸ → Google ▸ → Street View**): then left-click a street on the map, and
+- Street View (**Tools ▾ → Show ▸ → Google ▸ → Street View**): then left-click a street on the map, and
   Google Street View opens in a new tab at the point on the street nearest the click, showing the street
   photo nearest that point. The tool stays on for the next click; Esc or choosing it again ends it.
   Some browsers (Safari) hold the new tab back, because finding the street takes a moment after
   the click; then the Street View window shows an **Open Street View** button, and clicking it opens
   Street View there.
-  Like Launch Google Map, this sends only that point to Google. DrawMapPhone2 has it too:
+  Like Google Map, this sends only that point to Google. DrawMapPhone2 has it too:
   **Tools ▾ → Show → Street View**, then tap a street.
-- Find Route (when the data has a road network): the fastest route between two clicked points; each
-  further click adds a leg, listed with its streets and the running total in miles. Esc removes it.
-- Measure Distance: each segment's bearing and distance, and the total distance, in feet and
+- Route (**Tools ▾ → Route ▸**, when the data has a road network): the fastest route, with its streets listed in miles. **Start-Stop**: click the start, then the stop; the next click starts another route, and every route found is listed. **Multi-Stop**: click the start, then each stop; each stop adds a leg, listed with the running total, and a right-click finishes the route. **Export to Google** opens the route as Google Maps driving directions. Esc, Cancel or another tool ends the tool and removes the route.
+- Distance (**Tools ▾ → Measure ▸ → Distance**): each segment's bearing and distance, and the total distance, in feet and
   miles; for example `Segment 1, N 45.7388 E, 1,089 ft (0.21 mi.)`. The bearing is a quadrant
   bearing on the ellipsoid: N or S, a space, degrees with four decimals, a space, then E or W
 - Elevation profile: with a contour layer (one with `LAYERn_INDEX_FIELD`, see
@@ -58,17 +57,16 @@ the same tools as the Windows DrawMap:
   Moving the mouse over the chart shows the height there and a red dot on the map line; where the
   same contour is crossed twice the line is dashed (the hilltop or hollow between is not known).
   Save CSV downloads the points (distance, elevation, Lat, Lon). DrawMapPhone2 has it too: its Profile button is under End.
-- Measure Area: click the corners of a polygon; its area is shown in square feet, acres and square miles
+- Area by polygon (**Tools ▾ → Measure ▸ → Area by polygon**): click the corners, then right-click to finish; its area is shown in square feet, acres and square miles
   (on the ellipsoid, using an equal-area projection)
 - Counts within a box: drag a box on the map; the features of each layer inside it are counted, with totals
   of number fields by a field if the configuration names them (for example parcels by zone with
   total acres; see below)
-- Go to Lat Lon: type a latitude and longitude and **Go to** centers the map there at the same
+- Go to a latitude and longitude (**Tools ▾ → Find ▸ → Lat-Lon…**): type them, and **Go to** centers the map there at the same
   scale, with a pale yellow dot (Esc removes it); the point may be outside the map. Latitude up to
   45 and longitude 65 to 72 west are accepted; the minus sign on the longitude may be left out.
-- Copy Lat Lon: then click a spot on the map; its latitude and longitude are copied as
-  `43.657012, -70.258134` (ready to paste into Go to Lat Lon or Google Maps), the spot gets the
-  pale yellow dot and the tool turns off. Esc or choosing it again cancels it.
+- Copy a latitude and longitude (**Tools ▾ → Show ▸ → Lat-Lon**): then click a spot on the map; its latitude and longitude are copied as
+  `43.657012, -70.258134` (ready to paste into Find ▸ Lat-Lon or Google Maps) and listed in the Lat-Lon window, and the spot gets the pale yellow dot. The tool stays on for the next click; Esc, Cancel or another tool ends it.
 - Elevation (**Tools ▾ → Show ▸ → Elevation**): with a contour layer (one with `LAYERn_INDEX_FIELD`), click
   spots on the map and the Elevation window lists the height of each, for example `about 41.3 ft (between the 40
   and 42 ft contours)`. The height is worked out from the nearest contours around the spot, whether or not
@@ -122,7 +120,7 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 **Show ▸** has three groups, separated by lines: Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.
 
-A tool that stays on (Find Route, Measure Distance, Measure Area, ID) shows as pressed in the
+A tool that stays on (Start-Stop, Multi-Stop, Distance, Area by polygon, ID) shows as pressed in the
 list. Opening the list keeps it on, so choosing it again turns it off; Esc or another toolbar
 button also ends it.
 
@@ -202,7 +200,7 @@ files over 100 MB, and a Pages site may hold at most 1 GB.
 Sample data shows as soon as the small layers are read (about 6 MB for Maine). The layers with a .shp file over 8 MB (the
 roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, about 125 MB in
 all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
-network is. Find Street, Find Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
+network is. Find ▸ Street, Find ▸ Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
 showing the old copy). Your own folder is read from your computer as before, all layers before the map shows.
@@ -519,10 +517,10 @@ LAYER4_COUNT_SUM=ACRES
 
 **Tools ▾ → Show ▸ → Area within time limit** and **Area by time rings** (Windows, web and the phone version; on the phone a tap takes the place of the left-click) show the roads you can drive to from a point in a given time.
 
-- Left-click the starting point, then type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). The point is moved to the nearest drivable road.
+- Left-click the starting point. For Area within time limit, type one or more numbers of minutes, for example `5, 10, 15` (up to 5 numbers, 120 at most). For Area by time rings, tick 5 to 10 and/or 10 to 15 minutes: only the roads first reached in that time are shaded. The point is moved to the nearest drivable road.
 - The roads you can reach are shaded: the shortest time in green, then orange, red, purple and blue. A box lists the miles of road reached in each time.
-- It uses the same road network, speeds, one-way rules and penalties as **Find Route**, so it is there only when Find Route is.
-- Another left-click makes a new area. A right-click ends the tool (the area stays on the map); Esc removes the area.
+- It uses the same road network, speeds, one-way rules and penalties as Route, so it is there only when Route is.
+- Another left-click makes a new area. Esc, Cancel or another tool ends the tool and removes the area. On the phone, **End** stops the tool and **✕** removes the area.
 
 ### Save or Print Map
 
@@ -534,13 +532,13 @@ legend, the scale with the north arrow, and the date can each be left off, and a
 - The legend lists only the layers that are drawn. The scale (`1" =`) is that of the paper: print at actual size (100%).
 - **Save As…** writes a PDF or PNG file, and **Print…** opens the browser's own print window. Nothing is uploaded.
 
-### Manage Bookmarks (saved map views)
+### Bookmarks (saved map views)
 
-Use **Tools ▾ → Manage Bookmarks** to save a map view under a name and go back to it later. Both versions have it.
+Use **Tools ▾ → Bookmarks…** to save a map view under a name and go back to it later. All versions have it.
 
-- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view.
+- **New…** saves the map view now on the screen. Type a name and press Enter. If that name is already in use (capital letters don't count), DrawMap asks before replacing the old view. **Mark Here** saves the view under the next number and marks the center of the map with that number.
 - Click a name in the list to zoom to that view. You can go back with **&lt;Prev**.
-- To delete a bookmark, use the **✕** next to its name, then click **Delete?** (web). In Windows, use **Delete ▸ name** and answer Yes.
+- To delete a bookmark, click its name, then **Delete**, and answer OK (Windows: Yes). On the phone, tap the **✕** next to its name, then **Delete?**.
 
 Bookmarks are kept between sessions:
 
@@ -549,9 +547,9 @@ Bookmarks are kept between sessions:
 | Windows | `DrawMap_Bookmarks.txt` in `WORKING_FOLDER`, or in the program's folder if `WORKING_FOLDER` is not set. It is a plain text file with one bookmark per line: the name, then the lower-left and upper-right corners in longitude and latitude, separated by tabs. |
 | Web | This browser's local storage. Each data folder has its own list. Another browser or computer has its own bookmarks. Clearing the browser's site data deletes them. |
 
-### Manage Markups (your own points and lines)
+### Markups (your own points and lines)
 
-**Tools ▾ → Manage Markups** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
+**Tools ▾ → Markups…** opens a small window over the map with the list of markups (A-Z) and **New…** and **Delete** buttons. The window stays open while you work with the map.
 
 - **New…** asks for **Point** or **Line** and the text. Then click the map: a point is one click; a line is a click for each of its points, then a right-click to finish. Esc cancels. The latitude and longitude of the points and the map scale on the screen are saved with it.
 - Every markup is drawn on the map in magenta, with its text beside the point or the middle of the line.
@@ -566,14 +564,14 @@ Bookmarks are kept between sessions:
 ### Copying a location from Google Maps
 
 Both versions (web and Windows) can take a location back from Google Maps through
-**Tools ▾ → Go to Lat Lon…**. There are two ways to copy it in Google Maps:
+**Tools ▾ → Find ▸ → Lat-Lon…**. There are two ways to copy it in Google Maps:
 
 **A point on the map (keeps DrawMap's scale)**
 
 1. Right-click the spot on the Google map.
 2. The first line of the menu is its latitude and longitude, for example `43.49260, -70.45340`.
    Click that line: Google copies it ("Copied to clipboard").
-3. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+3. In DrawMap, open **Tools ▾ → Find ▸ → Lat-Lon…**, click in **Latitude**, press **Ctrl+V** and click
    **Go to**. The map centers on that spot at its current scale.
 
 **The center of Google's view (takes Google's scale)**
@@ -581,12 +579,12 @@ Both versions (web and Windows) can take a location back from Google Maps throug
 1. Click once in the browser's address bar (it selects the whole address) and press **Ctrl+C**.
    The address looks like `https://www.google.com/maps/@43.4926,-70.4534,15z/...`; `15z` is
    Google's zoom level.
-2. In DrawMap, open **Tools ▾ → Go to Lat Lon…**, click in **Latitude**, press **Ctrl+V** and click
+2. In DrawMap, open **Tools ▾ → Find ▸ → Lat-Lon…**, click in **Latitude**, press **Ctrl+V** and click
    **Go to**. The map centers on Google's center and takes its scale.
 
 Notes:
 
-- The other way, from DrawMap to Google Maps: **Tools ▾ → Copy Lat Lon**, click the spot, then
+- The other way, from DrawMap to Google Maps: **Tools ▾ → Show ▸ → Lat-Lon**, click the spot, then
   paste into Google's search box and press Enter.
 - Do not use Google's **Share** button: its short `maps.app.goo.gl` link does not hold the
   location, and DrawMap says so.
@@ -597,8 +595,7 @@ Notes:
 
 ### Find a name (LOOKUP_FIELDS)
 
-`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds a **Find &lt;label&gt;…** item (for example
-**Find Street…**) at the top of the **Tools ▾** menu (both versions); every layer with this
+`LAYERn_LOOKUP_FIELDS=StreetName,LCity` adds an item with its label (for example **Street…**) to the **Tools ▾ → Find ▸** list (Windows, web and the phone version); every layer with this
 setting gets its own item. Choose it, type a name, or part of one, and press Enter. Case is ignored and names that start with the text are listed
 first. One match zooms straight to it; several open a list showing every field named and the
 number of features. Click a row to zoom to it. The features found are highlighted in yellow
@@ -609,12 +606,12 @@ until Esc or the next Find. Each index is built from its .DBF file at its first 
 | `LAYERn_LOOKUP_FIELDS` | Fields listed for each match, e.g. `RD1,RD2,TOWN`. |
 | `LAYERn_LOOKUP_SEARCH` | Which of them are searched, e.g. `RD1,RD2` (default: the first). With two or more, `MAIN ST & ELM ST` finds where the two roads meet. |
 | `LAYERn_LOOKUP_SORT` | Fields the match list is sorted by, e.g. `TOWN` (default: names that start with the text first). |
-| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Find Intersection…** (default: the first field). |
+| `LAYERn_LOOKUP_LABEL` | The menu item's label, e.g. `Intersection` gives **Intersection…** (default: the first field). |
 | `LAYERn_LOOKUP_ORDER` | The item's position in the menu, 1 = top (default: the layer number). |
 
 ### Find Address (ADDRESS_RANGES)
 
-A line layer with house-number ranges gets a **Find Address…** item (both versions):
+A line layer with house-number ranges gets an **Address…** item in the **Tools ▾ → Find ▸** list (Windows, web and the phone version):
 
 ```
 LAYER2_ADDRESS_RANGES=L_ADD_FROM,L_ADD_TO,R_ADD_FROM,R_ADD_TO
@@ -644,7 +641,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 
 | Setting | Meaning |
 |---|---|
-| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find Address, and Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
+| `STREET_SUFFIX_FILE` | A CSV file whose first row names the columns `SUFFIX` and `VALUE` (for example `ST,STREET`). Find ▸ Address, and the other Find boxes with `LOOKUP_SUFFIX`, get a **List of Suffixes** button: it lists the suffixes, and clicking one puts it at the end of the street (replacing a suffix or full name already there). A full name typed, such as `MAIN STREET`, is searched as `MAIN ST`. The web version looks for the file by name in the opened folder; the Windows version takes a relative path from the configuration file's folder. |
 | `LAYERn_LOOKUP_SUFFIX` | A suffix field searched together with the first search field, so `MAIN ST` finds StreetName `MAIN` with Suffix `ST`. It must also be in `LOOKUP_FIELDS`. |
 
 ## Publishing on GitHub Pages
@@ -667,8 +664,8 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/app.js` | Toolbar, map view, mouse and keyboard, ID, Measure, Window, Drag, scale bar, north arrow. |
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
 | `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
-| `js/areatools.js` | The Measure Area tool's area calculation and reading a latitude and longitude (or a Google Maps address) for Go to Lat Lon (the same as `MainForm.AreaLatLon.vb`). |
-| `js/routing.js`, `js/routeworker.js` | The road network: Find Route and the two time areas. They run in their own Web Worker. |
+| `js/areatools.js` | The Area by polygon tool's area calculation and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
+| `js/routing.js`, `js/routeworker.js` | The road network: Route and the two time areas. They run in their own Web Worker. |
 | `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
 | `js/geo.js` | UTM, Web Mercator and State Plane (Transverse Mercator from the `.prj`) to Lat/Lon, and geodetic distance. These give the same results as DataService2. |
 | `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
