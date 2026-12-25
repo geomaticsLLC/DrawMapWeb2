@@ -30,6 +30,65 @@ export function polygonAreaSqMeters(pts) {
   return Math.abs(sum) / 2 * RQ2;
 }
 
+/** True if most of a few side midpoints of ring a lie inside ring b (a hole may touch b at a corner). */
+function ringInside(a, b) {
+  const sides = a.length - 1, n = Math.min(5, sides);
+  let hits = 0;
+  for (let s = 0; s < n; s++) {
+    const i = Math.round(s * sides / n) % sides;
+    const x = (a[i].lon + a[i + 1].lon) / 2, y = (a[i].lat + a[i + 1].lat) / 2;
+    let inside = false, q = b[b.length - 1];
+    for (const p of b) {
+      if ((p.lat > y) !== (q.lat > y) && x < q.lon + (y - q.lat) * (p.lon - q.lon) / (p.lat - q.lat)) inside = !inside;
+      q = p;
+    }
+    if (inside) hits++;
+  }
+  return hits * 2 > n;
+}
+
+/**
+ * Area of a polygon feature in square meters, for ID.  parts: its rings, each [lon, lat, lon, lat, ...].
+ * A ring inside an odd number of larger rings is a hole and is subtracted; the others are added.
+ * The direction a ring was drawn in is not used, because some files do not follow the standard.
+ * The same rule as PolygonAreas.vb in DrawMapPC2.
+ */
+export function featureAreaSqMeters(parts) {
+  const rings = [];
+  for (const c of parts) {
+    const pts = [];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i + 1 < c.length; i += 2) {
+      const lon = c[i], lat = c[i + 1];
+      pts.push({ lon, lat });
+      if (lon < minX) minX = lon;
+      if (lon > maxX) maxX = lon;
+      if (lat < minY) minY = lat;
+      if (lat > maxY) maxY = lat;
+    }
+    const area = polygonAreaSqMeters(pts);
+    if (area > 0) rings.push({ pts, area, minX, minY, maxX, maxY });
+  }
+  rings.sort((a, b) => b.area - a.area);
+  let total = 0;
+  rings.forEach((a, i) => {
+    let depth = 0;
+    for (let j = 0; j < i; j++) {                       // Only a larger ring can hold this one.
+      const b = rings[j];
+      if (a.minX >= b.minX && a.maxX <= b.maxX && a.minY >= b.minY && a.maxY <= b.maxY && ringInside(a.pts, b.pts)) depth++;
+    }
+    total += depth % 2 === 0 ? a.area : -a.area;
+  });
+  return Math.max(0, total);
+}
+
+/** "12,345 sq ft (0.283 acres)", with square miles from one square mile up. */
+export function featureAreaText(sqMeters) {
+  const sqFt = sqMeters / (0.3048 * 0.3048), acres = sqFt / 43560;
+  const f = (n, d) => n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return `${f(sqFt, 0)} sq ft (${f(acres, acres < 10 ? 3 : 2)} acres${acres >= 640 ? `, ${f(acres / 640, 2)} sq mi` : ''})`;
+}
+
 /** "12,345 sq ft    0.28 ac    0.00 sq mi". */
 export function areaText(sqFt) {
   const f2 = (n) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -10,7 +10,9 @@ the same tools as the Windows DrawMap:
 - the pan buttons, mouse-wheel zoom and dragging
 - ID (**Tools ▾ → ID**), which shows a feature's DBF record; choose ID again or press Esc to stop.
   Click near a point or line, or anywhere inside a polygon: a point or line within a few pixels of the click
-  still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
+  still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen.
+  For a polygon the first row is **Calculated area**, in square feet and acres, worked out from the shape
+  (holes left out), not read from the .DBF file
 - MapTips: rest the mouse on a road or point, or inside an area such as a flood zone, of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
@@ -98,6 +100,10 @@ the same tools as the Windows DrawMap:
 - a small arrow left of the name of each checked layer that has a list of colors: a click hides the
   list, so only the name shows, and another click shows it again; the layer stays checked and on the
   map, and the browser remembers it (Windows: `DrawMap_LegendLayers.txt` in `WORKING_FOLDER`)
+- clickable color boxes in the legend: a click on any color box of a polygon layer (Building Footprints,
+  Flood Zones, Conserved Lands) turns its fill colors off, leaving its outlines on the map, and another
+  click turns them on again. A layer with a list of colors also has a small striped box beside its name.
+  Not remembered: the colors are back when the page is loaded again (as in DrawMapPC2)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
@@ -664,7 +670,7 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/app.js` | Toolbar, map view, mouse and keyboard, ID, Measure, Window, Drag, scale bar, north arrow. |
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
 | `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
-| `js/areatools.js` | The Area by polygon tool's area calculation and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
+| `js/areatools.js` | The area calculations of Area by polygon and of ID (Calculated area, as `PolygonAreas.vb` in DrawMapPC2), and reading a latitude and longitude (or a Google Maps address) for Find ▸ Lat-Lon (the same as `MainForm.AreaLatLon.vb`). |
 | `js/routing.js`, `js/routeworker.js` | The road network: Route and the two time areas. They run in their own Web Worker. |
 | `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
 | `js/geo.js` | UTM, Web Mercator and State Plane (Transverse Mercator from the `.prj`) to Lat/Lon, and geodetic distance. These give the same results as DataService2. |
