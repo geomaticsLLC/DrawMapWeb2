@@ -9,8 +9,8 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=113';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=113';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=114';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=114';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -709,7 +709,7 @@ function drawMap(v, symbols, background) {
     }
     const gaps = onLine.get(k);
     if (L.isLine && gaps && gaps.length) clipLabelGaps(ctx, gaps, v, s.label.dpi);
-    if (L.isLine && L.cls && !L.isPolygon) {                  // COLOR_FIELD: one range or value after the other.
+    if (L.isLine && L.cls && !L.isPolygon && !s.noFill) {                  // COLOR_FIELD: one range or value after the other.
       for (let c = 0; c + 1 < L.classStart.length; c++) {
         if (L.classStart[c + 1] > L.classStart[c]) drawLines(ctx, L, v, (c > 0 && s.classPx && s.classPx[c - 1]) || s.sizePx, c === 0 ? s.color : L.rangeColors[c - 1], L.classStart[c], L.classStart[c + 1]);
       }

@@ -102,7 +102,8 @@ the same tools as the Windows DrawMap:
   map, and the browser remembers it (Windows: `DrawMap_LegendLayers.txt` in `WORKING_FOLDER`)
 - clickable color boxes in the legend: a click on any color box of a polygon layer (Building Footprints,
   Flood Zones, Conserved Lands) turns its fill colors off, leaving its outlines on the map, and another
-  click turns them on again. A layer with a list of colors also has a small striped box beside its name.
+  click turns them on again. A line layer with colors by a field (Rivers, Small Streams, Trails) works the same way: with its
+  colors off its lines are thin and gray. A layer with a list of colors also has a small striped box beside its name.
   Not remembered: the colors are back when the page is loaded again (as in DrawMapPC2)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
@@ -171,7 +172,7 @@ files everywhere else so they cannot be committed by mistake.
 ## Sample data
 
 `data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
-conserved lands and more) with
+conserved lands, lakes, rivers, streams and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
@@ -179,6 +180,10 @@ in `data/` can be downloaded by anyone.
 The flood zones (LAYER11, Maine_Flood_Zones, from FEMA) and the conserved lands (LAYER12, Maine_Conserved_Lands, from the
 State of Maine) cover the whole state and lie under all the other layers. A blank place on the flood layer does not mean
 there is no flood risk, and the conserved land lines are approximate.
+
+The lakes (LAYER13), rivers (LAYER14) and small streams (LAYER15) are the Maine part of the USGS National Atlas water layers
+(1:1,000,000 scale), so shorelines are approximate when zoomed far in. The small streams are drawn when zoomed in to
+100,000 ft per inch or closer.
 
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
 every layer, after the layer's last line, for example:
@@ -280,6 +285,7 @@ LAYER3_FILL_OPACITY=40
 
 | Setting | Meaning |
 |---|---|
+| `LAYERn_COLOR_SIZES_MM` | Line layers with `COLOR_VALUES`: the line width of some of the values in millimeters, e.g. `SMALL:0.45, MEDIUM:0.8`. The others are `SYMBOL_SIZE_MM` wide. |
 | `LAYERn_FILL_COLOR` | Fill color, written like `SYMBOL_COLOR` (a name, `#RRGGBB` or `R,G,B`). Polygon layers only. The outline is still drawn on top in `SYMBOL_COLOR`, and holes (a lake inside a town) stay empty. |
 | `LAYERn_FILL_OPACITY` | How solid the fill is, in percent: 100 = solid (the default), 40 = see-through. |
 

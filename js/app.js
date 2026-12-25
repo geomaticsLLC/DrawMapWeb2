@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=113';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=113';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=113';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=113';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=113';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=114';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=114';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=114';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=114';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=114';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261225:07';
+const PUBLISHED = '20261225:07.1';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=113', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=114', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -158,7 +158,8 @@ let lastViewSaved = '', lastViewTimer = 0;
 let layerVisible = [];                // One per layer, LAYER1 first.
 let legendRows = [];                  // Per layer, LAYER1 first: its legend rows on the canvas {x, y, w, h} (null: not shown; for clicks).
 let legendFolded = (() => { try { return localStorage.getItem('drawmap.legendFolded') === '1'; } catch { return false; } })();   // Hide the legend: only its title row shows.
-let uncolored = new Set();                // Polygon layers whose fill colors are off (a click on a color box in the legend); not remembered.
+const PLAIN_LINE = [140, 140, 140];       // A line layer (rivers, trails) whose colors are off.
+let uncolored = new Set();                // Layers whose colors are off (a click on a color box in the legend); not remembered.
 let legendColorRects = [];              // Where a click turns a layer's colors off or on: {k, x, y, w, h}.
 let legendFoldRects = [];              // Per layer: where its fold arrow is pressed {x, y, w, h}, or null (see foldLegendLayer).
 let foldedLayers = {};                 // Layers folded to their name in the legend: {shape file name: true}.
@@ -549,7 +550,7 @@ function legendOrder() {
 
 function symbolsForWorker() {
   // rank: the layer's place in LAYER_ORDER_BOTTOM_TO_TOP (0 is drawn first, at the bottom).
-  return cfg.layers.map((lc, k) => ({ rank: currentDrawOrder().indexOf(k), sizePx: dotPixels(k), hlPx: highlightPixels(lc), hlOpacity: lc.highlightOpacity, classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, noFill: uncolored.has(k), hidden: !isLayerDrawn(k),
+  return cfg.layers.map((lc, k) => ({ rank: currentDrawOrder().indexOf(k), sizePx: dotPixels(k), hlPx: highlightPixels(lc), hlOpacity: lc.highlightOpacity, classPx: lc.colorRanges.map((g) => (g.sizeMm > 0 ? Math.max(1, g.sizeMm * 96 * dpr / 25.4) : 0)), color: uncolored.has(k) && !isPolygonLayer(k) ? PLAIN_LINE : lc.color, fill: lc.fill, fillOpacity: lc.fillOpacity, noFill: uncolored.has(k), hidden: !isLayerDrawn(k),
     label: lc.labelFields.length ? { scale: lc.labelScale, dpi: 96 * dpr, onLine: !!lc.labelOnLine, indexOnly: !!lc.labelIndexOnly } : null }));
 }
 
@@ -1446,10 +1447,13 @@ function legendFoldAt(p) {
   return legendFoldRects.findIndex((r) => r && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h);
 }
 
-/** Whether layer k is a polygon layer drawn with fill colors. */
+const isPolygonLayer = (k) => !!data && /^POLYGON/.test(data.layers[k].shapeType);
+
+/** Whether layer k has colors to turn off: polygons with fills, or lines with COLOR_FIELD (not INDEX_FIELD). */
 function hasColors(k) {
   const lc = cfg.layers[k];
-  return /^POLYGON/.test(data.layers[k].shapeType) && !!(lc.fill || lc.colorField);
+  if (isPolygonLayer(k)) return !!(lc.fill || lc.colorField);
+  return data.layers[k].isLine && !!lc.colorField && !lc.indexEvery;
 }
 
 /** The layer whose legend color box is at canvas position p, or -1. */
@@ -1458,7 +1462,7 @@ function legendColorAt(p) {
   return r ? r.k : -1;
 }
 
-/** Turn polygon layer k's fill colors off (only its outlines stay) or on again, until the page is reloaded. */
+/** Turn layer k's colors off (polygons keep their outlines, lines are thin and gray) or on again, until the page is reloaded. */
 function toggleLayerColors(k) {
   if (!uncolored.delete(k)) uncolored.add(k);
   hideMapTip();
@@ -1513,19 +1517,19 @@ function drawLegend(R) {
     const row = {
       k, first: true, hasSymbol: true,
       label: lc.shapePath.split(/[\\/]/).pop().replace(/\.shp$/i, ''),
-      size, color: cssColor(lc.color), isLine: data.layers[k].isLine,
+      size, color: cssColor(uncolored.has(k) && !isPolygonLayer(k) ? PLAIN_LINE : lc.color), isLine: data.layers[k].isLine,
       polygon: /^POLYGON/.test(data.layers[k].shapeType), symbol: data.layers[k].symbolType,
       fill: lc.fill && !uncolored.has(k) ? cssColor(lc.fill, lc.fillOpacity) : null,
       h: Math.max(textH * LEGEND_ROW_SCALE, Math.min(size, 3 * textH)) + 1 * dpr,
     };
-    if (!lc.colorField || (composing && row.polygon && uncolored.has(k))) return [row];
+    if (!lc.colorField || (composing && uncolored.has(k))) return [row];
     const list = [{ ...row, label: `${row.label} (${lc.colorField})`, hasSymbol: false, h: textH * LEGEND_ROW_SCALE + 1 * dpr }];
     if (!isLayerVisible(k)) return list;           // An unchecked layer's symbol list is collapsed.
     list[0].canFold = !composing;                  // The arrow beside its name folds the list; the layer stays on the map.
     if (!composing && isLegendLayerFolded(k)) return list;
     for (const g of lc.colorRanges) {
-      list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: uncolored.has(k) ? null : cssColor(g.color, lc.fillOpacity) } : { color: cssColor(g.color) }),
-        ...(g.sizeMm > 0 ? { lineW: Math.max(1, g.sizeMm * 96 * dpr / 25.4) } : {}) });
+      list.push({ ...row, first: false, label: g.label, ...(row.polygon ? { fill: uncolored.has(k) ? null : cssColor(g.color, lc.fillOpacity) } : { color: uncolored.has(k) ? row.color : cssColor(g.color) }),
+        ...(g.sizeMm > 0 && !uncolored.has(k) ? { lineW: Math.max(1, g.sizeMm * 96 * dpr / 25.4) } : {}) });
     }
     if (data.layers[k].classCounts[0] > 0) list.push({ ...row, first: false, label: lc.otherLabel || 'other' });
     for (const g of lc.highlight || []) {            // LAYERn_HIGHLIGHT: a band under a line.
@@ -1586,7 +1590,8 @@ function drawLegend(R) {
     if (!composing && visible && hasColors(r.k)) {              // Its color boxes turn its colors off and on.
       const s = Math.min(sampleW, textH * LEGEND_ROW_SCALE) * 0.8;
       const bx = r.canFold ? Math.min(cx - s / 2, x0 + sx + sampleW - arrowW - s - 4 * dpr) : cx - s / 2;   // Clear of the fold arrow.
-      legendColorRects.push({ k: r.k, x: bx - 2 * dpr, y, w: s + 4 * dpr, h: r.h });
+      legendColorRects.push(r.polygon || !r.hasSymbol ? { k: r.k, x: bx - 2 * dpr, y, w: s + 4 * dpr, h: r.h }
+        : { k: r.k, x: x0 + sx, y, w: sampleW, h: r.h });      // A line layer: the whole sample line.
       if (!r.hasSymbol) drawColorsBox(r.k, bx, cy - s / 2, s);
     }
     if (!r.hasSymbol) {
@@ -2032,7 +2037,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=113', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=114', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2870,7 +2875,7 @@ canvas.addEventListener('pointermove', (e) => {
   const hover = colorRow >= 0 ? COLOR_HOVER + colorRow : foldRow >= 0 ? FOLD_HOVER + foldRow : tipRow;
   if (hover !== legendTipHover) {                   // What a click on the legend bubble or fold arrow does.
     legendTipHover = hover;
-    canvas.title = colorRow >= 0 ? `Colors ${uncolored.has(colorRow) ? 'off: click to turn them on' : 'on: click to turn them off (the outlines stay)'}` : foldRow >= 0 ? (isLegendLayerFolded(foldRow) ? "Click to show this layer's list" : "Click to hide this layer's list (the layer stays on the map)") :
+    canvas.title = colorRow >= 0 ? `Colors ${uncolored.has(colorRow) ? 'off: click to turn them on' : `on: click to turn them off (${isPolygonLayer(colorRow) ? 'the outlines stay' : 'the lines stay, in gray'})`}` : foldRow >= 0 ? (isLegendLayerFolded(foldRow) ? "Click to show this layer's list" : "Click to hide this layer's list (the layer stays on the map)") :
       tipRow < 0 ? '' : `MapTips ${isMapTipOn(tipRow) ? 'on' : 'off'}: click to turn them ${isMapTipOn(tipRow) ? 'off' : 'on'}`;
   }
   if (e.pointerType === 'mouse' && !dragging && !rotating) {   // MapTips: none on a phone or tablet (no mouse).
@@ -5006,7 +5011,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=113');
+    const m = await import('./testhooks.js?v=114');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

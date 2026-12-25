@@ -20,6 +20,8 @@
 //   LAYERn_COLOR_VALUES    Single values, text or numbers, with their colors and (optional) names for
 //                          the legend, e.g. D:BLUE:Democrat, R:RED:Republican.  Capitals do not count.
 //                          A value or name with , ; or : goes in double quotes; "" is the blank value.
+//   LAYERn_COLOR_SIZES_MM  Line layers with COLOR_VALUES: the line width of some of the values in
+//                          millimeters, e.g. MEDIUM:0.3, LARGE:0.5.  The others are SYMBOL_SIZE_MM wide.
 //   LAYERn_INDEX_FIELD     Line layers: draw index contours bolder, e.g. CONTOUR.  A line whose value
 //                          is a whole multiple of INDEX_EVERY is an index contour.  Not with COLOR_FIELD.
 //   LAYERn_INDEX_EVERY     The index interval in the field's units, e.g. 10 (needed with INDEX_FIELD).
@@ -118,7 +120,7 @@ const ROUTING_KEYS = ['ROADS_SHAPEFILE', 'GRAPH_FILE', 'SPEED_FIELD', 'ONEWAY_FI
   'DEFAULT_SPEED_MPH', 'SNAP_TOLERANCE_M', 'TEST_ROUTES'];
 const FIXED_KEYS = ['NUM_LAYERS_TO_DISPLAY', 'NUM_LAYERS', 'LAYER_ORDER_BOTTOM_TO_TOP', 'WORKING_FOLDER', 'LOWER_LEFT_LAT_LON',
   'UPPER_RIGHT_LAT_LON', 'MAP_BACKGROUND_COLOR', 'STREET_SUFFIX_FILE', ...ROUTING_KEYS];
-const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
+const LAYER_KEY = /^LAYER(\d+)(_CREATE_SIDX|_SYMBOL_TYPE|_SYMBOL_SIZE_MM|_SYMBOL_COLOR|_SYNBOL_COLOR|_COLOR_FIELD|_COLOR_RANGES|_COLOR_VALUES|_COLOR_SIZES_MM|_INDEX_FIELD|_INDEX_EVERY|_INDEX_SIZE_MM|_INDEX_COLOR|_HIGHLIGHT|_HIGHLIGHT_SIZE_MM|_HIGHLIGHT_OPACITY|_FILL_COLOR|_FILL_OPACITY|_LOOKUP_FIELDS|_LOOKUP_SEARCH|_LOOKUP_LABEL|_LOOKUP_ORDER|_LOOKUP_SORT|_LOOKUP_SUFFIX|_ADDRESS_RANGES|_ADDRESS_STREET|_ADDRESS_TOWN|_ADDRESS_LABEL|_ADDRESS_ORDER|_LABEL_FIELDS|_LABEL_SCALE|_LABEL_POSITION|_MAPTIP|_MAPTIP_COLOR|_MAPTIP_OPACITY|_MAPTIP_SIZE|_MAPTIP_FIELD_NAMES|_MAPTIP_COMMA|_MAPTIP_FORMAT|_MIN_SCALE|_MAX_SCALE|_COUNT_GROUP|_COUNT_SUM)?$/i;
 
 /**
  * Parse the configuration text.  Returns
@@ -256,6 +258,28 @@ export function applyFormat(format, value) {
   let any = false;
   const t = format.replace(/\{([^{}]+)\}/g, (_, f) => { const v = String(value(f.trim()) ?? '').trim(); if (v) any = true; return v; });
   return any ? t.replace(/\s+/g, ' ').trim() : '';
+}
+
+/** A COLOR_SIZES_MM setting, e.g. "INTERSTATE:0.8, US:0.5": the sizeMm of those COLOR_VALUES (as ColorRanges.vb). */
+export function readColorSizes(key, text, list, errors) {
+  const pattern = /\s*("[^"]*"|[^,;:"]+):\s*(\d+\.?\d*|\.\d+)\s*(?:[,;]|$)/y;
+  const unquote = (s) => { const t = s.trim(); return t.length >= 2 && t[0] === '"' ? t.slice(1, -1).trim() : t; };
+  let at = 0;
+  while (text.slice(at).trim().length > 0) {
+    pattern.lastIndex = at;
+    const m = pattern.exec(text);
+    if (!m) {
+      errors.push(`${key} must be values with line widths, like INTERSTATE:0.8, US:0.5 (problem at "${text.slice(at).trim()}").`);
+      return;
+    }
+    at = pattern.lastIndex;
+    const shown = unquote(m[1]), mm = Number(m[2]);
+    const r = list.find((x) => x.value === normalizeValue(shown));
+    if (!r) errors.push(`${key}: "${shown}" is not one of the COLOR_VALUES.`);
+    else if (r.sizeMm > 0) errors.push(`${key}: the value "${shown}" is given twice.`);
+    else if (!(mm > 0 && mm <= 50)) errors.push(`${key}: the width of "${shown}" must be greater than 0 and at most 50.`);
+    else r.sizeMm = mm;
+  }
 }
 
 export function parseSuffixCsv(text) {
@@ -514,6 +538,12 @@ function readLayer(n, value, errors) {
     layer.colorByValue = true;
   }
   if (colorFields.length === 1) layer.colorField = colorFields[0];
+  // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC2).
+  const sizeText = value(`${key}_COLOR_SIZES_MM`);
+  if (sizeText.length > 0) {
+    if (layer.colorByValue) readColorSizes(`${key}_COLOR_SIZES_MM`, sizeText, layer.colorRanges, errors);
+    else errors.push(`${key}_COLOR_SIZES_MM needs ${key}_COLOR_VALUES.`);
+  }
 
   // LAYERn_INDEX_FIELD, INDEX_EVERY, INDEX_SIZE_MM, INDEX_COLOR: index contours, drawn bolder.  They use
   // the COLOR_FIELD machinery with one class, the index contours (checked when the layer is loaded).

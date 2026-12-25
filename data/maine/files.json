@@ -106,7 +106,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  6073
+        "size":  7569
     },
     {
         "name":  "General_Zones.dbf",
@@ -279,6 +279,84 @@
         "name":  "ME_INTERSECTIONS.SHX",
         "kind":  "file",
         "size":  744308
+    },
+    {
+        "name":  "ME_Lakes.colors",
+        "kind":  "file",
+        "size":  1101
+    },
+    {
+        "name":  "ME_Lakes.dbf",
+        "kind":  "file",
+        "size":  40106
+    },
+    {
+        "name":  "ME_Lakes.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "ME_Lakes.shp",
+        "kind":  "file",
+        "size":  1013036,
+        "hash":  "8f7ac852ec8d07f9"
+    },
+    {
+        "name":  "ME_Lakes.shx",
+        "kind":  "file",
+        "size":  4308
+    },
+    {
+        "name":  "ME_Rivers.colors",
+        "kind":  "file",
+        "size":  133
+    },
+    {
+        "name":  "ME_Rivers.dbf",
+        "kind":  "file",
+        "size":  3884
+    },
+    {
+        "name":  "ME_Rivers.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "ME_Rivers.shp",
+        "kind":  "file",
+        "size":  81452,
+        "hash":  "9b7dbdf55ac98729"
+    },
+    {
+        "name":  "ME_Rivers.shx",
+        "kind":  "file",
+        "size":  428
+    },
+    {
+        "name":  "ME_Small_Streams.colors",
+        "kind":  "file",
+        "size":  4930
+    },
+    {
+        "name":  "ME_Small_Streams.dbf",
+        "kind":  "file",
+        "size":  219434
+    },
+    {
+        "name":  "ME_Small_Streams.prj",
+        "kind":  "file",
+        "size":  167
+    },
+    {
+        "name":  "ME_Small_Streams.shp",
+        "kind":  "file",
+        "size":  1416964,
+        "hash":  "e9a15cfc305ce3cb"
+    },
+    {
+        "name":  "ME_Small_Streams.shx",
+        "kind":  "file",
+        "size":  19588
     },
     {
         "name":  "ME_Towns.dbf",
