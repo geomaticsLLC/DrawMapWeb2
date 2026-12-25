@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=116';
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=116';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=116';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=117';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=117';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=117';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -25,7 +25,6 @@ self.onmessage = async (e) => {
   try {
     if (m.type !== 'load' && waiting.has(m.layerIndex)) await waiting.get(m.layerIndex);      // Its layer is still being read.
     if (m.type === 'countBox') for (const q of m.layers) if (waiting.has(q.k)) await waiting.get(q.k);
-    if (m.type === 'whatsHere') await Promise.all([...waiting.values()]);
     if (m.type === 'load') await load(m);
     else if (m.type === 'whatsHere') await whatsHere(m);
     else if (m.type === 'render') render(m);
@@ -2129,10 +2128,10 @@ const WHATS_MOST = 4;                   // Overlapping polygons of one layer lis
 const NAME_WORDS = ['NAME', 'TOWN', 'ZONE', 'ZONING', 'LABEL', 'DESCR', 'TYPE'];
 
 async function whatsHere(m) {
-  const none = [];
+  const none = [], wait = m.layers.filter((_, k) => waiting.has(k)).map((q) => q.label);      // Layers still being read are named, not waited for.
   const rows = await Promise.all(m.layers.map(async (q, k) => {
     const L = layers[k];
-    if (!L || !L.isLine) return null;
+    if (!L || !L.isLine || waiting.has(k)) return null;
     if (L.isPolygon) {
       const at = polygonsAt(L, m.lat, m.lon);
       if (!at.length) { none[k] = q.label; return null; }
@@ -2147,8 +2146,8 @@ async function whatsHere(m) {
     }
     return null;
   }));
-  self.postMessage({ type: 'whatsHereResult', id: m.id, found: rows.filter(Boolean), none: none.filter(Boolean),
-    height: m.contours >= 0 ? heightAt({ k: m.contours, lat: m.lat, lon: m.lon }) : null });
+  self.postMessage({ type: 'whatsHereResult', id: m.id, found: rows.filter(Boolean), none: none.filter(Boolean), wait,
+    height: m.contours >= 0 && !waiting.has(m.contours) ? heightAt({ k: m.contours, lat: m.lat, lon: m.lon }) : null });
 }
 
 /** The polygons of L that hold (lat, lon), the smallest box first.  Holes do not count. */

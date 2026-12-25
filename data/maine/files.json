@@ -106,7 +106,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  8710
+        "size":  10384
     },
     {
         "name":  "General_Zones.dbf",
@@ -221,6 +221,68 @@
         "name":  "Maine_geodeticControlPts.shx",
         "kind":  "file",
         "size":  78156
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.colors",
+        "kind":  "file",
+        "size":  127868
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.cpg",
+        "kind":  "file",
+        "size":  5
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.dbf",
+        "kind":  "file",
+        "size":  3962394
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.prj",
+        "kind":  "file",
+        "size":  145
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.shp",
+        "kind":  "file",
+        "size":  21413556,
+        "hash":  "422937c4ab638dae"
+    },
+    {
+        "name":  "Maine_Hurricane_Surge.shx",
+        "kind":  "file",
+        "size":  511364
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.colors",
+        "kind":  "file",
+        "size":  217520
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.cpg",
+        "kind":  "file",
+        "size":  5
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.dbf",
+        "kind":  "file",
+        "size":  7176014
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.prj",
+        "kind":  "file",
+        "size":  145
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.shp",
+        "kind":  "file",
+        "size":  42742548,
+        "hash":  "7a645570f75acee2"
+    },
+    {
+        "name":  "Maine_Sea_Level_Rise.shx",
+        "kind":  "file",
+        "size":  869908
     },
     {
         "name":  "ME_E911ROADS Suffix Values.csv",

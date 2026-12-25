@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=116';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=116';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=116';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=116';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=116';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=117';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=117';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=117';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=117';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=117';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261225:09';
+const PUBLISHED = '20261225:10';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=116', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=117', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -308,7 +308,7 @@ async function loadLayers(c) {
   showFullExtent();
   restoreLastView();
   loadLabels();
-  if (!data.layers.some((l) => l.pending)) startRouting(c);      // Else when the big layers are there.
+  if (!data.layers.some((l, k) => l.pending && !cfg.layers[k].startOff)) startRouting(c);      // Else when the big layers are there (not waiting for START_OFF layers).
 }
 
 /** "LAYER2: 1,234 lines" for the status bar, or "LAYER2: loading..." for a big layer still to come. */
@@ -347,9 +347,9 @@ function layerFailed(m) {
 function layerCountChanged(before, after) {
   loadStatus = loadStatus.replace(before, after);
   ui.status.textContent = ui.status.textContent.replace(before, after);
-  if (data.layers.some((l) => l.pending)) return;
+  if (data.layers.some((l, k) => l.pending && !cfg.layers[k].startOff)) return;
   ui.progress.hidden = true;
-  startRouting(cfg);                   // The road network comes last.
+  if (routingFor !== cfg) startRouting(cfg);      // The road network comes last (once: START_OFF layers may still arrive after it).
 }
 
 function resetMap() {
@@ -2039,7 +2039,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=116', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=117', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2058,7 +2058,9 @@ function routeRequest(type, payload) {
   });
 }
 
+let routingFor = null;                   // The configuration whose road network was asked for.
 async function startRouting(c) {
+  routingFor = c;
   if (!c.routing) return;
   const myLoad = ++routeLoadId;
   const routeButtons = [ui.route, ui.multiStop, ui.driveTime, ui.rings];
@@ -3203,11 +3205,11 @@ function readLayerSettings() {
   }
 }
 
-/** Every layer on, except those saved as off. */
+/** Every layer on, except those saved as off, and START_OFF layers never turned on or off yet. */
 function loadLayerVisibility() {
   const saved = readLayerSettings();
   uncolored = new Set();
-  layerVisible = cfg.layers.map((lc) => saved[layerKey(lc)] !== false);
+  layerVisible = cfg.layers.map((lc) => saved[layerKey(lc)] ?? !lc.startOff);
 }
 
 /** Save this configuration's layers; settings of Shape files not in it are kept. */
@@ -4995,6 +4997,7 @@ async function whatsHereLines(lat, lon) {
   if (r.height) lines.push(`Elevation:  ${heightText(r.height)}`);
   for (const x of r.found) lines.push(`${x.label}:  ${x.text}${x.feet === undefined ? '' : `  (${Math.round(x.feet).toLocaleString()} ft away)`}`);
   if (r.none.length) lines.push(`Nothing here from:  ${r.none.join(', ')}`);
+  if (r.wait.length) lines.push(`Still loading, click again in a moment:  ${r.wait.join(', ')}`);
   return lines;
 }
 async function whatsHereClick(p) {
@@ -5071,7 +5074,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=116');
+    const m = await import('./testhooks.js?v=117');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }

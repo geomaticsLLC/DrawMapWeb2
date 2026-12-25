@@ -181,7 +181,7 @@ files everywhere else so they cannot be committed by mistake.
 ## Sample data
 
 `data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
-conserved lands, lakes, rivers, streams and more) with
+conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
@@ -193,6 +193,18 @@ there is no flood risk, and the conserved land lines are approximate.
 The lakes (LAYER13), rivers (LAYER14) and small streams (LAYER15) are the Maine part of the USGS National Atlas water layers
 (1:1,000,000 scale), so shorelines are approximate when zoomed far in. The small streams are drawn when zoomed in to
 100,000 ft per inch or closer.
+
+The sea level rise layer (LAYER16, Maine_Sea_Level_Rise) shows the land newly under water when the sea is 1.2, 1.6, 3.9, 6.1,
+8.8 or 10.9 feet above the highest astronomical tide, each spot by the lowest level that reaches it. Source: Maine Geological
+Survey, Sea Level Rise/Storm Surge Scenarios, 2018 (P. A. Slovinsky, S. Rickerich and C. H. Halsted, prepared with NOAA funding).
+The hurricane surge layer (LAYER17, Maine_Hurricane_Surge) shows the land the worst case of a Category 1 to 4 hurricane would flood
+at high tide, by the lowest category that reaches it. Source: NOAA National Hurricane Center, National Storm Surge Risk Maps,
+version 4 (June 2026). Both start turned off: check them in the legend.
+
+These two layers are for general planning only, not for a single parcel, navigation, permits or evacuation; ask local officials for
+those. The sea level scenarios are plain water heights on land surveys from 2006 to 2011. The surge maps leave out waves, rain and
+river flooding, and no single hurricane floods the whole area shown. The shapes were simplified for this map (lines moved up to about 10 feet
+for sea level and 25 feet for surge, and areas under about 0.1 and 0.2 acre left out), so a blank place does not mean no risk.
 
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
 every layer, after the layer's last line, for example:
@@ -218,8 +230,8 @@ a folder, so the page reads the `files.json` it writes), and open `?data=<name>`
 files over 100 MB, and a Pages site may hold at most 1 GB.
 
 Sample data shows as soon as the small layers are read (about 9 MB for Maine). The layers with a .shp file over 8 MB (the
-roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, about 128 MB in
-all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
+roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, and the
+sea level and surge layers last, about 195 MB in all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
 network is. Find ▸ Street, Find ▸ Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
@@ -509,6 +521,11 @@ not drawn or labelled, and ID, MapTips and Street View skip it; its check box st
 its name in the legend turns gray. Find still finds its features. Each value must be a number
 greater than 0, and `MIN_SCALE` must be less than `MAX_SCALE`.
 
+### Layers that start turned off (START_OFF)
+
+`LAYERn_START_OFF=T` (Windows and web; not the phone version) leaves a layer turned off in the legend until you turn it on. Your own
+choice in the legend is kept from then on. The default is `F`.
+
 ### What's Here (WHATS_HERE)
 
 **Tools ▾ → Find ▸ → What's Here** (Windows and web; not the phone version) works without any settings: for each
@@ -527,7 +544,7 @@ LAYER4_WHATS_HERE_LABEL=Parcel
 
 - Polygon layers list the polygon the spot is in, line layers (with `MAPTIP` or `WHATS_HERE`) the nearest line within
   500 feet. The last line names the polygon layers that have nothing there.
-- Right after the page opens, the first list waits until the big layers have been read.
+- Right after the page opens, the last line names the big layers that are still loading: click again in a moment.
 
 ### Counts within a box (COUNT_GROUP, COUNT_SUM)
 
