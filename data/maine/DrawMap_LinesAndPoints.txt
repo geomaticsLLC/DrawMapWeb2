@@ -1,4 +1,4 @@
-NUM_LAYERS_TO_DISPLAY=17
+NUM_LAYERS_TO_DISPLAY=19
 LAYER1=C:\GIS_Data\SampleShapeFiles\ME_INTERSECTIONS.SHP
 LAYER2=C:\GIS_Data\SampleShapeFiles\ME_E911ROADS.SHP
 LAYER3=C:\GIS_Data\SampleShapeFiles\ME_Towns.SHP
@@ -16,8 +16,10 @@ LAYER14=C:\GIS_Data\SampleShapeFiles\ME_Rivers.shp
 LAYER15=C:\GIS_Data\SampleShapeFiles\ME_Small_Streams.shp
 LAYER16=C:\GIS_Data\SampleShapeFiles\Maine_Sea_Level_Rise.shp
 LAYER17=C:\GIS_Data\SampleShapeFiles\Maine_Hurricane_Surge.shp
+LAYER18=C:\GIS_Data\SampleShapeFiles\Maine_Crashes.shp
+LAYER19=C:\GIS_Data\SampleShapeFiles\Maine_Daily_Traffic.shp
 
-LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,17,16,5,2,1,6,9
+LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,17,16,5,2,19,1,6,18,9
 MAP_BACKGROUND_COLOR=PALE YELLOW
 STREET_SUFFIX_FILE=C:\Working\ME_E911ROADS Suffix Values.csv
 WORKING_FOLDER=C:\GIS_Data\Testing
@@ -261,6 +263,33 @@ LAYER17_MAPTIP_FIELD_NAMES=F
 LAYER17_MAPTIP_COMMA=F
 LAYER17_START_OFF=T
 
+'---------------- Crashes 2021 to 2025 (MaineDOT Crash Locations - 5 Years, downloaded 2026-12-25) ----------------
+'One dot for each crash reported to the police, by its worst injury.  The position comes from the road and the mileage in the report.
+LAYER18_SYMBOL_TYPE=DOT
+LAYER18_SYMBOL_SIZE_MM=1.8
+LAYER18_SYMBOL_COLOR=GRAY
+LAYER18_COLOR_FIELD=INJURY
+LAYER18_COLOR_VALUES=Damage only:#8C8C8C:Damage only, Possible injury:#E6B800:Possible injury, Minor injury:#FF7F00:Minor injury, Serious injury:#E31A1C:Serious injury, Fatal:#000000:Fatal
+LAYER18_MAPTIP=DATE,INJURY,CRASHTYPE,LIGHT,SURFACE,SAME_SPOT
+LAYER18_MAPTIP_FORMAT={DATE}: {INJURY}, {CRASHTYPE}, {LIGHT}, {SURFACE} (crashes at this spot: {SAME_SPOT})
+LAYER18_MAPTIP_COLOR=WHITE
+LAYER18_MAPTIP_OPACITY=78
+LAYER18_MAX_SCALE=5000
+LAYER18_START_OFF=T
+
+'---------------- Daily traffic (MaineDOT Public Roads, factored AADT, downloaded 2026-12-25) ----------------
+'AADT = annual average daily traffic: vehicles on an average day of the year.
+LAYER19_SYMBOL_TYPE=LINE
+LAYER19_SYMBOL_SIZE_MM=.9
+LAYER19_SYMBOL_COLOR=GRAY
+LAYER19_COLOR_FIELD=AADT
+LAYER19_COLOR_RANGES=0-500:#78A860:Under 500 a day, 500-2000:#D9B400:500 to 2000, 2000-5000:#F58220:2000 to 5000, 5000-10000:#E03020:5000 to 10000, 10000-20000:#A00060:10000 to 20000, 20000+:#4B0082:20000 and over
+LAYER19_MAPTIP=ROAD,AADT
+LAYER19_MAPTIP_FORMAT={ROAD}: {AADT} vehicles a day
+LAYER19_MAPTIP_COLOR=WHITE
+LAYER19_MAPTIP_OPACITY=78
+LAYER19_START_OFF=T
+
 '---------------- Route tool (see RoutingOnRoads\RoutingCore\RoutingConfig.vb) ----------------
 ROADS_SHAPEFILE=C:\GIS_Data\SampleShapeFiles\ME_E911ROADS.SHP
 GRAPH_FILE=C:\GIS_Data\SampleShapeFiles\ME_E911ROADS.rgraph
@@ -292,3 +321,4 @@ LAYER14_WHATS_HERE_LABEL=River
 LAYER15_WHATS_HERE_LABEL=Small stream
 LAYER16_WHATS_HERE_LABEL=Sea level rise
 LAYER17_WHATS_HERE_LABEL=Hurricane surge
+LAYER19_WHATS_HERE_LABEL=Daily traffic

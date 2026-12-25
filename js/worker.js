@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=118';
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=118';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=118';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=119';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=119';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=119';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -677,6 +677,8 @@ function render(m) {
   self.postMessage({ type: 'rendered', id: m.id, bitmap, ms: performance.now() - t0 }, [bitmap]);
 }
 
+let pickOrder = [];      // The layers as last drawn, top one first: findNearest gives a tie to the layer on top.
+
 /** Layer indexes in drawing order, bottom first: by symbols[k].rank, else the highest number first. */
 function drawOrder(symbols) {
   const ks = layers.map((_, k) => k).filter((k) => k < symbols.length);
@@ -707,6 +709,7 @@ function drawMap(v, symbols, background) {
   // LAYER_ORDER_BOTTOM_TO_TOP: the layer of rank 0 first (default: the highest-numbered layer first,
   // so LAYER1 ends up on top).
   const order = drawOrder(symbols);
+  pickOrder = order.slice().reverse();
   const labelsShown = (L, s) => !s.hidden && s.label && L.labels && feetPerInch(v, s.label.dpi) <= s.label.scale;
   // LABEL_POSITION ON_LINE, ON_INDEX: those labels are placed first, so the layer's lines can be left out under them.
   const onLine = new Map();
@@ -1322,7 +1325,7 @@ function stampPoints(ctx, L, v, dot, color, shape) {
 // nearest (ID button)
 // The feature drawn nearest the screen position, over all layers, among features visible in
 // the panel.  The distance is measured to the edge of the symbol or line, so a click on a point
-// drawn on top of a line selects the point; ties go to the lower layer number.  A click inside a
+// drawn on top of a line selects the point; ties go to the layer drawn on top.  A click inside a
 // polygon counts as insidePx from it, so a point or line closer than that still wins; inside
 // several polygons, the smallest one wins (as DrawMapPC2's NearestFeature).
 function nearest(m) {
@@ -1341,7 +1344,7 @@ function beatsBest(best, d, inside, area) {
 function findNearest(v, x, y, halves, preferPx, hidden, insidePx, reachPx = Infinity) {      // reachPx: features farther than this are not looked at.
   const W = v.width, H = v.height;
   let best = null;
-  for (let k = 0; k < layers.length; k++) {
+  for (const k of pickOrder.length === layers.length ? pickOrder : layers.keys()) {
     if (hidden && hidden[k]) continue;                        // Turned off in the legend.
     const L = layers[k], half = halves[k];
     if (L.isLine) {
@@ -1463,7 +1466,7 @@ async function readRecord(m) {
 // mapTip (LAYERn_MAPTIP): the feature nearest the mouse, within tolPx of its symbol or line, among
 // the layers in m.tips (MAPTIP layers that are shown and switched on), and its MapTip text: the
 // MAPTIP fields of its DBF record, read when the mouse first comes near it (one record, not the
-// whole .DBF) and kept.  Nearest feature wins; on a tie the lower layer number (as findNearest).
+// whole .DBF) and kept.  Nearest feature wins; on a tie the layer drawn on top (as findNearest).
 const mapTipTexts = new Map();   // `${layerIndex}:${record}` -> text, or '' (nothing to show)
 const MAPTIP_CACHE_MAX = 20000;
 

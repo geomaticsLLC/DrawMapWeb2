@@ -106,7 +106,7 @@
     {
         "name":  "DrawMap_LinesAndPoints.txt",
         "kind":  "file",
-        "size":  10384
+        "size":  12040
     },
     {
         "name":  "General_Zones.dbf",
@@ -169,6 +169,68 @@
         "name":  "Maine_Conserved_Lands.shx",
         "kind":  "file",
         "size":  103252
+    },
+    {
+        "name":  "Maine_Crashes.colors",
+        "kind":  "file",
+        "size":  336459
+    },
+    {
+        "name":  "Maine_Crashes.cpg",
+        "kind":  "file",
+        "size":  5
+    },
+    {
+        "name":  "Maine_Crashes.dbf",
+        "kind":  "file",
+        "size":  32458515
+    },
+    {
+        "name":  "Maine_Crashes.prj",
+        "kind":  "file",
+        "size":  424
+    },
+    {
+        "name":  "Maine_Crashes.shp",
+        "kind":  "file",
+        "size":  4709056,
+        "hash":  "0039882ebef2630f"
+    },
+    {
+        "name":  "Maine_Crashes.shx",
+        "kind":  "file",
+        "size":  1345516
+    },
+    {
+        "name":  "Maine_Daily_Traffic.colors",
+        "kind":  "file",
+        "size":  266680
+    },
+    {
+        "name":  "Maine_Daily_Traffic.cpg",
+        "kind":  "file",
+        "size":  5
+    },
+    {
+        "name":  "Maine_Daily_Traffic.dbf",
+        "kind":  "file",
+        "size":  12398471
+    },
+    {
+        "name":  "Maine_Daily_Traffic.prj",
+        "kind":  "file",
+        "size":  424
+    },
+    {
+        "name":  "Maine_Daily_Traffic.shp",
+        "kind":  "file",
+        "size":  15539724,
+        "hash":  "0a89fa7972fe35cd"
+    },
+    {
+        "name":  "Maine_Daily_Traffic.shx",
+        "kind":  "file",
+        "size":  806492
     },
     {
         "name":  "Maine_Flood_Zones.colors",

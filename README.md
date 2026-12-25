@@ -181,7 +181,7 @@ files everywhere else so they cannot be committed by mistake.
 ## Sample data
 
 `data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
-conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge and more) with
+conserved lands, lakes, rivers, streams, sea level rise, hurricane storm surge, crashes, daily traffic and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
@@ -205,6 +205,16 @@ These two layers are for general planning only, not for a single parcel, navigat
 those. The sea level scenarios are plain water heights on land surveys from 2006 to 2011. The surge maps leave out waves, rain and
 river flooding, and no single hurricane floods the whole area shown. The shapes were simplified for this map (lines moved up to about 10 feet
 for sea level and 25 feet for surge, and areas under about 0.1 and 0.2 acre left out), so a blank place does not mean no risk.
+
+The crash layer (LAYER18, Maine_Crashes) has a dot for each of the 168,177 crashes reported to the police from 2021 to 2025, colored
+by the worst injury, and drawn at 5,000 feet to the inch or closer. Of several crashes at one spot the worst is on top, and ID and
+the MapTip show that one with the number of crashes there. Source: MaineDOT Crash Locations - 5 Years. The daily traffic layer
+(LAYER19, Maine_Daily_Traffic) colors the public roads by the average number of vehicles a day over the year (factored AADT).
+Source: MaineDOT Public Roads; lines simplified by up to 1 meter. Both were downloaded on December 25, 2026, and start turned off.
+
+A crash's position comes from the road and mileage in its record, so a dot can be a little off. More crashes on a road does not by
+itself mean it is more dangerous: busy roads have more. The traffic numbers are yearly averages, and many may be estimates rather than
+counts. MaineDOT disclaims responsibility for damages from use of the data.
 
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
 every layer, after the layer's last line, for example:
@@ -231,7 +241,7 @@ files over 100 MB, and a Pages site may hold at most 1 GB.
 
 Sample data shows as soon as the small layers are read (about 9 MB for Maine). The layers with a .shp file over 8 MB (the
 roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, and the
-sea level and surge layers last, about 195 MB in all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
+sea level, surge, crash and daily traffic layers last, about 215 MB in all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
 network is. Find ▸ Street, Find ▸ Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
 again unless they have changed (`files.json` has a hash of each: run `tools/make-manifest.ps1` after every change, or browsers keep
