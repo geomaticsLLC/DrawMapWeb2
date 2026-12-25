@@ -78,6 +78,10 @@ LAYER3_SYMBOL_COLOR=BLUE
 LAYER4_SYMBOL_TYPE=LINE
 LAYER4_SYMBOL_SIZE_MM=.3
 LAYER4_SYMBOL_COLOR=BROWN
+'Parcels shaded by the acres calculated from their shapes.  To turn the shading off, put a ' before each of the next three lines.
+LAYER4_COLOR_FIELD=CALC_ACRES
+LAYER4_COLOR_RANGES=0-0.25:#FEEBE2:Under 0.25 acre, 0.25-0.5:#FBB4B9:0.25 to 0.5, 0.5-1:#F768A1:0.5 to 1, 1-5:#C51B8A:1 to 5, 5-25:#8A0C82:5 to 25, 25+:#49006A:25 acres and over
+LAYER4_FILL_OPACITY=65
 'LAYER4_MAPTIP_FORMAT=
 'LAYER4_MIN_SCALE=
 'LAYER4_MAX_SCALE=

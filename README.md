@@ -100,10 +100,12 @@ the same tools as the Windows DrawMap:
 - a small arrow left of the name of each checked layer that has a list of colors: a click hides the
   list, so only the name shows, and another click shows it again; the layer stays checked and on the
   map, and the browser remembers it (Windows: `DrawMap_LegendLayers.txt` in `WORKING_FOLDER`)
-- clickable color boxes in the legend: a click on any color box of a polygon layer (Building Footprints,
+- clickable color boxes in the legend: a click on any color box of a polygon layer (Parcels, Building Footprints,
   Flood Zones, Conserved Lands) turns its fill colors off, leaving its outlines on the map, and another
   click turns them on again. A line layer with colors by a field (Rivers, Small Streams, Trails) works the same way: with its
   colors off its lines are thin and gray. A layer with a list of colors also has a small striped box beside its name.
+- parcels shaded by acres on the Maine map, from pale pink (under 0.25 acre) to dark purple (25 acres and over), as in
+  DrawMapPC2. The acres are calculated from the shapes; they are not surveyed or deeded acres
   Not remembered: the colors are back when the page is loaded again (as in DrawMapPC2)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
@@ -314,7 +316,7 @@ LAYER1_COLOR_RANGES=0-100:BLUE, 100-500:GREEN, 500-1000:ORANGE, 1000+:RED
 
 | Setting | Meaning |
 |---|---|
-| `LAYERn_COLOR_FIELD` | The field with the values. It needs `COLOR_VALUES` or `COLOR_RANGES` (one of them, not both). |
+| `LAYERn_COLOR_FIELD` | The field with the values. It needs `COLOR_VALUES` or `COLOR_RANGES` (one of them, not both). For a polygon layer, `CALC_ACRES` stands for the acres calculated from each shape, the same area ID shows, with no .DBF field needed; it takes `COLOR_RANGES`. |
 | `LAYERn_COLOR_VALUES` | `value:color` or `value:color:name`, separated by commas. The name is shown in the legend; without one the value is shown. The whole value must match, but capitals and extra spaces do not count, and numbers match as numbers (`1` is also `1.0`). A value or name with a comma, semicolon or colon goes in double quotes. `""` is the blank value, for example `"":GRAY:No data`. |
 | `LAYERn_COLOR_RANGES` | The ranges and their colors, separated by commas. A range includes its lower number but not its upper one, so 100 is green here. `1000+` is 1000 and over; `<0` is under 0. Ranges may not overlap. A name for the legend may follow a second colon, as in `1000+:RED:Large` (default: the range, `1000 and over`). |
 

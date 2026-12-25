@@ -9,8 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=114';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=114';
+import { featureAreaSqMeters, SQ_METERS_PER_ACRE } from './areatools.js?v=115';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=115';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=115';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -485,29 +486,7 @@ async function readLayer(lc, prj, box, whole, progress, reader, headOnly) {
  * DrawMap writes (laid out like the names file), or from the .DBF.
  */
 async function colorFeatures(L, lc) {
-  if (!L.dbf) throw new Error(`The .DBF file was not found beside the Shape file (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
-  const src = openSource(L.dbf);
-  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
-  const hd = L.dbfHeader;
-  const field = hd.fields.find((x) => x.name.toUpperCase() === lc.colorField.toUpperCase());
-  if (!field) throw new Error(`The .DBF file has no field "${lc.colorField}" (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
-  const recs = L.isLine ? L.featRec : L.rec, n = recs.length;
-  const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
-  for (let i = 0; i < n; i++) if (recs[i] <= hd.numRecords) featOf[recs[i]] = i;
-  const small = lc.files.colors ? await readLabelsFile(lc.files.colors, hd.numRecords, L.dbf.size, [lc.colorField], featOf, n, 'DMCOLOR2') : null;
-  let texts = small ? small.texts : null;
-  L.colorSource = small ? 'colors file' : 'dbf';
-  if (!texts) {
-    texts = new Array(n).fill(null);
-    const reader = new SequentialReader(src, hd.headerLength);
-    for (let r = 1; r <= hd.numRecords; r++) {
-      if (!(await reader.ensure(hd.recordLength))) break;
-      const buf = reader.buf, o = reader.off;
-      reader.off += hd.recordLength;
-      if (featOf[r] < 0 || buf[o] === 0x2a) continue;      // Not loaded, or marked deleted.
-      texts[featOf[r]] = hd.decoder.decode(buf.subarray(o + field.offset, o + field.offset + field.length)).replace(/\0/g, '').trim();
-    }
-  }
+  const texts = lc.calcAcres ? acresTexts(L, lc) : await colorTexts(L, lc), n = texts.length;
   const list = lc.colorRanges, known = new Map();
   const classOf = (t, number) => {
     if (lc.indexEvery > 0) {                // INDEX_EVERY: 1 for a whole multiple (an index contour), else 0.
@@ -571,6 +550,45 @@ async function colorFeatures(L, lc) {
     L.hlOrder = hlOrder;
     L.hlStart = hlStart;
   }
+}
+
+/** The calculated acres of every polygon as text (LAYERn_COLOR_FIELD=CALC_ACRES; the same rule as ID). */
+function acresTexts(L, lc) {
+  if (!/^POLYGON/.test(L.shapeType)) throw new Error(`${lc.name}_COLOR_FIELD=CALC_ACRES can only be used for a polygon layer (this is a ${L.shapeType} layer).`);
+  L.colorSource = 'shapes';
+  return Array.from(L.featRec, (_, f) => {
+    const parts = [];
+    for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) parts.push(L.coords.subarray(2 * L.partStart[p], 2 * L.partStart[p + 1]));
+    return (featureAreaSqMeters(parts) / SQ_METERS_PER_ACRE).toFixed(6);
+  });
+}
+
+/** The COLOR_FIELD (or INDEX_FIELD) value of every feature, from the .colors file or the .DBF. */
+async function colorTexts(L, lc) {
+  if (!L.dbf) throw new Error(`The .DBF file was not found beside the Shape file (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader;
+  const field = hd.fields.find((x) => x.name.toUpperCase() === lc.colorField.toUpperCase());
+  if (!field) throw new Error(`The .DBF file has no field "${lc.colorField}" (${lc.name}${lc.colorFieldKey || '_COLOR_FIELD'}).`);
+  const recs = L.isLine ? L.featRec : L.rec, n = recs.length;
+  const featOf = new Int32Array(hd.numRecords + 1).fill(-1);
+  for (let i = 0; i < n; i++) if (recs[i] <= hd.numRecords) featOf[recs[i]] = i;
+  const small = lc.files.colors ? await readLabelsFile(lc.files.colors, hd.numRecords, L.dbf.size, [lc.colorField], featOf, n, 'DMCOLOR2') : null;
+  let texts = small ? small.texts : null;
+  L.colorSource = small ? 'colors file' : 'dbf';
+  if (!texts) {
+    texts = new Array(n).fill(null);
+    const reader = new SequentialReader(src, hd.headerLength);
+    for (let r = 1; r <= hd.numRecords; r++) {
+      if (!(await reader.ensure(hd.recordLength))) break;
+      const buf = reader.buf, o = reader.off;
+      reader.off += hd.recordLength;
+      if (featOf[r] < 0 || buf[o] === 0x2a) continue;      // Not loaded, or marked deleted.
+      texts[featOf[r]] = hd.decoder.decode(buf.subarray(o + field.offset, o + field.offset + field.length)).replace(/\0/g, '').trim();
+    }
+  }
+  return texts;
 }
 
 /** The Web Mercator box that encloses a Lat/Lon box (its edges stay straight), plus 1 m. */

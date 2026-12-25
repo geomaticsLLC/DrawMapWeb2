@@ -5,6 +5,7 @@ const WGS_A = 6378137.0;               // WGS 84 / NAD 83 (GRS 80) semi-major ax
 const WGS_E2 = 0.00669438002290;       // GRS 80 eccentricity squared.
 const E = Math.sqrt(WGS_E2);
 const DEG = Math.PI / 180;
+export const SQ_METERS_PER_ACRE = 43560 * 0.3048 * 0.3048;
 
 function authalicQ(sinPhi) {
   return (1 - WGS_E2) * (sinPhi / (1 - WGS_E2 * sinPhi * sinPhi) - 1 / (2 * E) * Math.log((1 - E * sinPhi) / (1 + E * sinPhi)));

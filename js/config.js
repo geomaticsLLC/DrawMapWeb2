@@ -538,6 +538,9 @@ function readLayer(n, value, errors) {
     layer.colorByValue = true;
   }
   if (colorFields.length === 1) layer.colorField = colorFields[0];
+  // CALC_ACRES: polygons by the acres calculated from the shape, not a DBF field (as DrawMapPC2).
+  layer.calcAcres = layer.colorField.toUpperCase() === 'CALC_ACRES';
+  if (layer.calcAcres && layer.colorByValue) errors.push(`${key}_COLOR_FIELD=CALC_ACRES needs ${key}_COLOR_RANGES, not COLOR_VALUES.`);
   // LAYERn_COLOR_SIZES_MM: line widths of the COLOR_VALUES (as DrawMapPC2).
   const sizeText = value(`${key}_COLOR_SIZES_MM`);
   if (sizeText.length > 0) {
