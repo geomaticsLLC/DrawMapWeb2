@@ -11,7 +11,7 @@ the same tools as the Windows DrawMap:
 - ID (at the top of the **Tools** menu), which shows a feature's DBF record; choose ID again or press Esc to stop.
   Click near a point or line, or anywhere inside a polygon: a point or line within a few pixels of the click
   still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen
-- MapTips: rest the mouse on a road or point of a layer with `LAYERn_MAPTIP` and a small box shows
+- MapTips: rest the mouse on a road or point, or inside an area such as a flood zone, of a layer with `LAYERn_MAPTIP` and a small box shows
   the fields named there, for example `MAIN ST`. A speech-bubble button in the legend, or
   **Tools ▾ → MapTips ▸**, turns them off or on for each layer (see
   [MapTips](#maptips-maptip) below).
@@ -166,10 +166,15 @@ files everywhere else so they cannot be committed by mistake.
 
 ## Sample data
 
-`data/maine/` holds public Maine data (E911 roads, road intersections and town boundaries) with
+`data/maine/` holds public Maine data (E911 roads, road intersections, town boundaries, parcels, contours, FEMA flood zones,
+conserved lands and more) with
 its own `DrawMap_LinesAndPoints.txt`. Anyone can view it with **Show the Maine sample data** on
 the start page, or with the link `https://geomaticsllc.github.io/DrawMapWeb2/?data=maine`. Anything
 in `data/` can be downloaded by anyone.
+
+The flood zones (LAYER11, Maine_Flood_Zones, from FEMA) and the conserved lands (LAYER12, Maine_Conserved_Lands, from the
+State of Maine) cover the whole state and lie under all the other layers. A blank place on the flood layer does not mean
+there is no flood risk, and the conserved land lines are approximate.
 
 The sample `DrawMap_LinesAndPoints.txt` has a commented-out stub line for each newer setting, for
 every layer, after the layer's last line, for example:
@@ -236,17 +241,17 @@ Which layer is drawn on top can be set whatever its LAYERn number (Windows, web 
 version):
 
 ```
-LAYER_ORDER_BOTTOM_TO_TOP=10,8,3,7,4,5,2,1,6,9
+LAYER_ORDER_BOTTOM_TO_TOP=12,11,10,8,3,7,4,5,2,1,6,9
 ```
 
 | Setting | Meaning |
 |---|---|
-| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER10 (the contours) is drawn first, under everything, and LAYER9 (the geodetic control points) last, on top. |
+| `LAYER_ORDER_BOTTOM_TO_TOP` | The layer numbers in drawing order, separated by commas: the first is drawn first, at the bottom, each later one over the ones before it, and the last on top. Here LAYER12 (the conserved lands) is drawn first, under everything, and LAYER9 (the geodetic control points) last, on top. |
 
 - The LEGEND lists the layers in the reverse order they are drawn. The layer on top of the
   Legend list is drawn last, topmost. The layer at the bottom of the Legend list is drawn first,
   bottommost. With the example the legend reads, from the top: LAYER9, LAYER6, LAYER1, LAYER2,
-  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10.
+  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10, LAYER11, LAYER12.
 - The LAYERn numbers themselves do not change: the other settings still use them, and the status
   bar counts still list LAYER1 first.
 - A layer left out of the list is drawn first, under the listed layers (the highest number
@@ -663,6 +668,8 @@ LAYER2_LOOKUP_SUFFIX=Suffix
 | `js/worker.js` | Reads the Shape files, draws the map image, finds features for ID, and reads DBF records. Runs in a Web Worker so the page stays responsive. |
 | `js/config.js` | Reads `DrawMap_LinesAndPoints.cfg`, with the same keys and checks as the Windows program. |
 | `js/areatools.js` | The Measure Area tool's area calculation and reading a latitude and longitude (or a Google Maps address) for Go to Lat Lon (the same as `MainForm.AreaLatLon.vb`). |
+| `js/routing.js`, `js/routeworker.js` | The road network: Find Route and the two time areas. They run in their own Web Worker. |
+| `js/savemap.js` | Save or Print Map: the paper sizes and the PDF file. |
 | `js/geo.js` | UTM, Web Mercator and State Plane (Transverse Mercator from the `.prj`) to Lat/Lon, and geodetic distance. These give the same results as DataService2. |
 | `js/sources.js` | Folder access, remembering the folder between visits, and reading the sample data. |
 | `data/<name>/` | Public sample data sets; `files.json` lists the files (written by `tools/make-manifest.ps1`). |
