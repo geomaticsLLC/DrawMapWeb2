@@ -158,6 +158,7 @@ web: this browser). **Cancel**, choosing Shortcuts… again, or `?` closes it.
 | `O` | Layers back in the CFG's order (after dragging them in the legend) |
 | `B` | Bookmarks… |
 | `M` | Markups… |
+| `Backspace` | Distance and Area by polygon: take back the last point |
 | `Esc` | End the tool in use |
 | `V` | Show the version in the status bar |
 | `?` | Open or close the Shortcuts list |
@@ -208,8 +209,8 @@ To add another data set, make a folder `data/<name>/` with the Shape files (.shp
 a folder, so the page reads the `files.json` it writes), and open `?data=<name>`. GitHub refuses
 files over 100 MB, and a Pages site may hold at most 1 GB.
 
-Sample data shows as soon as the small layers are read (about 6 MB for Maine). The layers with a .shp file over 8 MB (the
-roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, about 125 MB in
+Sample data shows as soon as the small layers are read (about 9 MB for Maine). The layers with a .shp file over 8 MB (the
+roads, the Biddeford contours, the flood zones and the conserved lands) and then the road network for Route follow while the map can already be used, about 128 MB in
 all: the status bar says `loading...` for them, Elevation and Profile turn on when the contours are there, and Route when the road
 network is. Find ▸ Street, Find ▸ Address and Counts within a box wait for a layer they need. The big layers must lie inside the area of
 the small ones, which sets the full map view. The browser keeps the .shp and .rgraph files, so a later visit does not download them
@@ -250,7 +251,7 @@ Which layer is drawn on top can be set whatever its LAYERn number (Windows, web 
 version):
 
 ```
-LAYER_ORDER_BOTTOM_TO_TOP=12,11,10,8,3,7,4,5,2,1,6,9
+LAYER_ORDER_BOTTOM_TO_TOP=12,11,15,14,13,10,8,3,7,4,5,2,1,6,9
 ```
 
 | Setting | Meaning |
@@ -260,7 +261,7 @@ LAYER_ORDER_BOTTOM_TO_TOP=12,11,10,8,3,7,4,5,2,1,6,9
 - The LEGEND lists the layers in the reverse order they are drawn. The layer on top of the
   Legend list is drawn last, topmost. The layer at the bottom of the Legend list is drawn first,
   bottommost. With the example the legend reads, from the top: LAYER9, LAYER6, LAYER1, LAYER2,
-  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10, LAYER11, LAYER12.
+  LAYER5, LAYER4, LAYER7, LAYER3, LAYER8, LAYER10, LAYER13, LAYER14, LAYER15, LAYER11, LAYER12.
 - The LAYERn numbers themselves do not change: the other settings still use them, and the status
   bar counts still list LAYER1 first.
 - A layer left out of the list is drawn first, under the listed layers (the highest number
@@ -271,7 +272,7 @@ LAYER_ORDER_BOTTOM_TO_TOP=12,11,10,8,3,7,4,5,2,1,6,9
 - You can also drag a layer up or down in the legend; that order is kept in the browser until
   this line changes, and the `O` key goes back to it.
 - Street labels are still drawn over every layer. The phone site's copy of the Maine sample
-  is the same file except for the size of the parcels' MapTip box, contours included (since
+  is the same file except that it has no lakes, rivers or small streams, and for the size of the parcels' MapTip box, contours included (since
   DrawMapPhone2 version 57).
 
 ### Filled polygons (FILL_COLOR)
