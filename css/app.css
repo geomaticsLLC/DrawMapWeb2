@@ -216,7 +216,7 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 #recordTable td:first-child { white-space: nowrap; width: 160px; }
 #msgDlg { max-width: min(700px, 95vw); }
 #noteDlg { padding: 16px 24px; }
-#noteDlg p { margin: 8px 0 0; font-size: 15px; }
+#noteDlg p { margin: 8px 0 0; font-size: 15px; white-space: pre-line; }
 #msgText { white-space: pre-wrap; font: inherit; margin: 0; }
 #cfgSelect { font: inherit; min-width: 320px; }
 #lookupTable { border-collapse: collapse; min-width: 420px; }
