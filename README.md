@@ -23,6 +23,13 @@ the same tools as the Windows DrawMap:
   latitude and longitude, the elevation, the nearest street within 500 feet and how far away it is, the parcel, and the
   town, zones, building, flood zone, conserved land and water the spot is in. Layers that are turned off are searched
   too; point layers are not. Each click makes a new list; Cancel, Esc or another tool ends it (settings: see below)
+- Within a distance (**Tools ▾ → Find ▸ → Within a distance**): choose the layer to find on and the layer to click a feature
+  of, type a distance in feet (500 at first, up to 5,280) and click a feature; for example all crashes within 1,000 ft of an
+  intersection. Any layer can be either one, points, lines or polygons, also when it is turned off. What has any part
+  within that distance of the feature's edge is listed and shown in blue (the clicked feature is orange); touching or
+  overlapping is 0 ft. Click a row to show that feature in gold, or a heading to sort. Copy puts the list on the clipboard;
+  Save CSV downloads it with every field of the .dbf file. The columns are the layer's `LAYERn_WHATS_HERE` fields, else its
+  `LAYERn_MAPTIP` fields, else a name field. At most the nearest 10,000 are listed
 - Find a street (**Tools ▾ → Find ▸ → Street…**): type a street name, or part of one, and press Enter. One
   match zooms straight to it; several are listed, and a click on a row zooms there. The street
   is highlighted in yellow until Esc or the next Find.
@@ -110,9 +117,9 @@ the same tools as the Windows DrawMap:
   Flood Zones, Conserved Lands) turns its fill colors off, leaving its outlines on the map, and another
   click turns them on again. A line layer with colors by a field (Rivers, Small Streams, Trails) works the same way: with its
   colors off its lines are thin and gray. A layer with a list of colors also has a small striped box beside its name.
+  The browser remembers it, as DrawMapPC2 does
 - parcels shaded by acres on the Maine map, from pale pink (under 0.25 acre) to dark purple (25 acres and over), as in
   DrawMapPC2. The acres are calculated from the shapes; they are not surveyed or deeded acres
-  Not remembered: the colors are back when the page is loaded again (as in DrawMapPC2)
 - smaller legend text, 80% of the other text (as in Windows), with the rows close together, so a
   long legend covers less of the map; DrawMapPhone2 uses 85% and keeps each row a full line high,
   so a finger can still hit its check box
@@ -132,7 +139,7 @@ The toolbar has Full Extent, Zoom In, Zoom Out, the pan buttons, &lt;Prev, Next&
 
 **Measure ▸** holds Distance and Area by polygon.
 
-**Find ▸** has What's Here first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
+**Find ▸** has What's Here and Within a distance first, then the address, street and intersection searches the configuration sets up, then Lat-Lon.
 
 **Show ▸** has three groups, separated by lines: Lat-Lon, Elevation and Google ▸ (Map, Street View); Area within
 time limit and Area by time rings (the two time areas need a road network); and Counts within a box.

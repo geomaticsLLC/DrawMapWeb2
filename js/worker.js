@@ -9,9 +9,9 @@
 // Coordinates follow the desktop DrawMap: X = Lon, Y = Lat; Shape files in UTM are converted
 // with the zone from the .PRJ file (zone 19 if none); a pair is UTM when Y > 90 and |X| > 180.
 
-import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=121';
-import { numberOf, normalizeValue, applyFormat } from './config.js?v=121';
-import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=121';
+import { featureAreaSqMeters, featureAreaText, SQ_METERS_PER_ACRE } from './areatools.js?v=122';
+import { numberOf, normalizeValue, applyFormat } from './config.js?v=122';
+import { utmZoneFromPrj, utmToLatLon, latLonToUtm, isUtm, isWebMercatorPrj, webMercatorToLatLon, latLonToWebMercator, transverseMercatorFromPrj, tmToLatLon, latLonToTm } from './geo.js?v=122';
 
 const WHOLE_WORLD = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
 const CHUNK = 8 * 1024 * 1024;          // Bytes read from a Shape file at a time.
@@ -27,6 +27,8 @@ self.onmessage = async (e) => {
     if (m.type === 'countBox') for (const q of m.layers) if (waiting.has(q.k)) await waiting.get(q.k);
     if (m.type === 'load') await load(m);
     else if (m.type === 'whatsHere') await whatsHere(m);
+    else if (m.type === 'near') await near(m);
+    else if (m.type === 'nearCsv') await nearCsv(m);
     else if (m.type === 'render') render(m);
     else if (m.type === 'nearest') nearest(m);
     else if (m.type === 'record') await record(m);
@@ -2229,6 +2231,263 @@ async function whatsText(k, f, q, isLine) {
     if (value) bits.push((w.label ? `${w.label} ` : '') + value);
   }
   return bits.join(', ') || 'yes (its fields are blank)';
+}
+
+// ======================================================================================
+// near (Tools > Find > Within a distance, as DrawMapPC2's MainForm.Near.vb): the features of layer m.find with any
+// part within m.feet of one feature of layer m.source: the one at (m.lat, m.lon) (inside a polygon; for a point or a
+// line within m.pickFeet), or feature m.from.  Any layer can be either one, points, lines or polygons.  m.layers has
+// {label, fields, tips, displayName} per layer.  Replies {from: {f, box, parts}, fromText, headings, count, touching,
+// hits: [{f, feet, row, box, parts}]}, the nearest first (at most NEAR_MOST); {none: true} if nothing is at the spot.
+const NEAR_SLACK_FT = 0.01;             // Features that touch can be a hair apart in the file.
+const NEAR_MOST = 10000;                // Rows listed.
+
+async function near(m) {
+  for (const j of [m.find, m.source]) if (waiting.has(j)) await waiting.get(j);
+  const L = layers[m.find], S = layers[m.source];
+  let from = m.from ?? -1;
+  if (from < 0) from = S.isPolygon ? polygonsAt(S, m.lat, m.lon)[0] ?? -1 : nearestFeature(S, m.lat, m.lon, m.pickFeet);
+  if (from < 0) return self.postMessage({ type: 'nearResult', id: m.id, none: true });
+  let hits = nearFeatures(L, S, from, m.feet);
+  const count = hits.length, touching = hits.filter((h) => h.feet <= NEAR_SLACK_FT).length;
+  hits = hits.slice(0, NEAR_MOST);
+  const one = [{ f: from }];
+  const [headings, words] = await Promise.all([nearRows(L, m.layers[m.find], hits), nearRows(S, m.layers[m.source], one)]);
+  const own = m.layers[m.source].fields.length > 0, bits = [];
+  one[0].row.forEach((t, j) => {
+    if (j === 0 || !t) return;
+    bits.push(own && words[j] === 'Acres' ? `${t} acres` : (own && j > 1 ? `${words[j]} ` : '') + t);
+  });
+  for (const h of hits) { h.box = nearBox(L, h.f); h.parts = partsOf(L, h.f); }
+  self.postMessage({ type: 'nearResult', id: m.id, headings, hits, count, touching,
+    from: { f: from, box: nearBox(S, from), parts: partsOf(S, from) }, fromText: bits.join(', ') || '(its fields are blank)' });
+}
+
+/** The columns of the list for a layer, after the distance: [{head, column}], column -1 for the calculated acres.  WHATS_HERE, else MAPTIP, else a field whose name looks like a name, else the first fields. */
+function nearFields(L, q, hd) {
+  const names = hd.fields.map((x) => x.name), list = [];
+  const column = (name, key) => {
+    const c = names.findIndex((x) => x.toUpperCase() === name.toUpperCase());
+    if (c < 0) throw new Error(`${L.displayName}: the .DBF file has no field "${name}" (${L.name}${key}).`);
+    return c;
+  };
+  q.fields.forEach((w, j) => {
+    const acres = w.field.toUpperCase() === 'CALC_ACRES';
+    if (acres && !L.isPolygon) return;
+    // A field without a word before it is headed by the layer's label if it is the first, else by its name.
+    list.push({ head: w.label || (acres ? 'Acres' : j === 0 ? q.label : w.field), column: acres ? -1 : column(w.field, '_WHATS_HERE') });
+  });
+  if (!list.length) for (const t of q.tips) { const c = column(t, '_MAPTIP'); list.push({ head: names[c], column: c }); }
+  for (const word of NAME_WORDS) {
+    if (list.length) break;
+    const hit = names.filter((n) => n.toUpperCase().includes(word)).sort((x, y) => x.length - y.length)[0];      // TOWN before TOWNCODE.
+    if (hit) list.push({ head: hit, column: names.indexOf(hit) });
+  }
+  return list.length ? list : names.slice(0, 4).map((n, c) => ({ head: n, column: c }));
+}
+
+/** Read the list's columns of every hit into its row; returns the headings. */
+async function nearRows(L, q, hits) {
+  const dbf = await nearDbf(L, hits.map((h) => nearRecord(L, h.f))), fields = nearFields(L, q, dbf.hd);
+  for (const h of hits) h.row = [nearFeetShown(h.feet ?? 0), ...fields.map((x) => (x.column < 0 ? nearAcres(L, h.f) : dbf.text(nearRecord(L, h.f), x.column)))];
+  return ['Feet', ...fields.map((x) => x.head)];
+}
+
+/** The rows of the CSV file for features m.hits [{f, feet}] of layer m.find: the distance, the calculated acres (polygons) and every .DBF field. */
+async function nearCsv(m) {
+  const L = layers[m.find], dbf = await nearDbf(L, m.hits.map((h) => nearRecord(L, h.f)));
+  const line = (cells) => cells.map((t) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(',') + '\r\n';
+  const rows = [line(['Distance_ft', ...(L.isPolygon ? ['Calc_Acres'] : []), ...dbf.hd.fields.map((x) => x.name)])];
+  for (const h of m.hits) {
+    rows.push(line([nearFeetShown(h.feet), ...(L.isPolygon ? [nearAcres(L, h.f)] : []), ...dbf.hd.fields.map((_, c) => dbf.text(nearRecord(L, h.f), c))]));
+  }
+  self.postMessage({ type: 'nearCsvResult', id: m.id, text: rows.join('') });
+}
+
+const nearFeetShown = (feet) => String(Math.floor(feet + 0.5));
+const nearAcres = (L, f) => (featureAreaSqMeters(partsOf(L, f)) / SQ_METERS_PER_ACRE).toFixed(3);
+const nearCount = (L) => (L.isLine ? L.featRec.length : L.rec.length);
+const nearRecord = (L, f) => (L.isLine ? L.featRec[f] : L.rec[f]);
+const nearBox = (L, f) => (L.isLine ? [...L.featBox.subarray(4 * f, 4 * f + 4)] : [L.xy[2 * f], L.xy[2 * f + 1], L.xy[2 * f], L.xy[2 * f + 1]]);
+
+/** A feature's parts, each x, y, x, y ...; a point is one part of one spot. */
+function partsOf(L, f) {
+  if (!L.isLine) return [Float64Array.of(L.xy[2 * f], L.xy[2 * f + 1])];
+  const parts = [];
+  for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) parts.push(L.coords.slice(2 * L.partStart[p], 2 * L.partStart[p + 1]));
+  return parts;
+}
+
+/** (record, column) => the text of that field; bytesOf(record) starts at the record. */
+const dbfText = (hd, bytesOf) => (rec, c) => {
+  if (rec < 1 || rec > hd.numRecords) return '';
+  const x = hd.fields[c];
+  return hd.decoder.decode(bytesOf(rec).subarray(x.offset, x.offset + x.length)).replace(/\0/g, '').trim();
+};
+
+/** The records asked for of a layer's .DBF file, as {hd, text(record, column)}.  A big file is not read whole for a few of them: only the pieces they are in. */
+const NEAR_WHOLE_DBF = 8e6, NEAR_PIECES = 60, NEAR_PIECE_GAP = 65536;
+async function nearDbf(L, records) {
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  if (L.dbfWhole || (L.dbf.size <= NEAR_WHOLE_DBF && records.length > 1)) return wholeDbf(L);
+  const src = openSource(L.dbf);
+  if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+  const hd = L.dbfHeader, pieces = [], where = new Map();
+  for (const rec of [...new Set(records)].filter((r) => r >= 1 && r <= hd.numRecords).sort((x, y) => x - y)) {
+    const at = hd.headerLength + (rec - 1) * hd.recordLength, last = pieces[pieces.length - 1];
+    if (last && at - last.end <= NEAR_PIECE_GAP) last.end = at + hd.recordLength;
+    else pieces.push({ start: at, end: at + hd.recordLength });
+    where.set(rec, pieces[pieces.length - 1]);
+  }
+  if (pieces.length > NEAR_PIECES) return wholeDbf(L);
+  let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {      // Six at a time.
+    while (next < pieces.length) {
+      const p = pieces[next++];
+      p.bytes = new Uint8Array(await src.read(p.start, p.end));
+    }
+  }));
+  return { hd, text: dbfText(hd, (rec) => where.get(rec).bytes.subarray(hd.headerLength + (rec - 1) * hd.recordLength - where.get(rec).start)) };
+}
+
+/** A layer's whole .DBF file, read once (its records are needed by the hundred): {hd, text(record, column)}. */
+async function wholeDbf(L) {
+  if (!L.dbf) throw new Error(`The .DBF file of ${L.displayName} was not found beside the Shape file.`);
+  if (!L.dbfWhole) {
+    L.dbfWhole = (async () => {
+      const src = openSource(L.dbf);
+      if (!L.dbfHeader) L.dbfHeader = await readDbfHeader(src, L.cpg);
+      const hd = L.dbfHeader;
+      let bytes;
+      if (L.dbf.kind === 'file') bytes = new Uint8Array(await src.read(0, src.size));
+      else {
+        if (!wholeFiles.has(L.dbf.url)) {
+          const r = await fetch(L.dbf.url, { cache: 'no-cache' });      // Without a range the server sends it compressed.
+          if (!r.ok) throw new Error('Cannot read ' + L.dbf.url + ' (' + r.status + ')');
+          wholeFiles.set(L.dbf.url, Promise.resolve(await r.arrayBuffer()));
+        }
+        bytes = new Uint8Array(await wholeFiles.get(L.dbf.url));
+      }
+      return { hd, text: dbfText(hd, (rec) => bytes.subarray(hd.headerLength + (rec - 1) * hd.recordLength)) };
+    })();
+    L.dbfWhole.catch(() => { L.dbfWhole = null; });      // Try again at the next search.
+  }
+  return L.dbfWhole;
+}
+
+/** Feet in a degree of longitude and of latitude at lat. */
+function feetPerDegree(lat) {
+  const phi = lat * Math.PI / 180;
+  return [(111412.84 * Math.cos(phi) - 93.5 * Math.cos(3 * phi) + 0.118 * Math.cos(5 * phi)) / 0.3048,
+    (111132.954 - 559.822 * Math.cos(2 * phi) + 1.175 * Math.cos(4 * phi)) / 0.3048];
+}
+
+/** The sides of feature f in feet east and north of (lat0, lon0): x0, y0, x1, y1 of each.  A point is one side without length. */
+function sidesInFeet(L, f, lat0, lon0, ftX, ftY) {
+  if (!L.isLine) {
+    const x = (L.xy[2 * f] - lon0) * ftX, y = (L.xy[2 * f + 1] - lat0) * ftY;
+    return [x, y, x, y];
+  }
+  const s = [], C = L.coords;
+  for (let p = L.featPart[f]; p < L.featPart[f + 1]; p++) {
+    for (let i = L.partStart[p] + 1; i < L.partStart[p + 1]; i++) {
+      s.push((C[2 * i - 2] - lon0) * ftX, (C[2 * i - 1] - lat0) * ftY, (C[2 * i] - lon0) * ftX, (C[2 * i + 1] - lat0) * ftY);
+    }
+  }
+  return s;
+}
+
+/** The point or line of L nearest (lat, lon) within feet, or -1. */
+function nearestFeature(L, lat, lon, feet) {
+  const [ftX, ftY] = feetPerDegree(lat), rx = feet / ftX, ry = feet / ftY, B = L.isLine ? L.featBox : L.xy, w = L.isLine ? 4 : 2;
+  let best = feet * feet, found = -1;
+  for (let f = 0; f < nearCount(L); f++) {
+    const b = w * f;
+    if (B[b + w - 2] < lon - rx || B[b] > lon + rx || B[b + w - 1] < lat - ry || B[b + 1] > lat + ry) continue;
+    const s = sidesInFeet(L, f, lat, lon, ftX, ftY);
+    for (let p = 0; p < s.length; p += 4) {
+      const d = spotGap2(s, p, 0, 0);
+      if (d < best || (found < 0 && d <= best)) { best = d; found = f; }
+    }
+  }
+  return found;
+}
+
+/** The features of L with any part within feet of feature from of S (not itself): [{f, feet}], the nearest first; those shown at the same whole number of feet in record order. */
+function nearFeatures(L, S, from, feet) {
+  const [x0, y0, x1, y1] = nearBox(S, from), reach = feet + NEAR_SLACK_FT;
+  const lat0 = (y0 + y1) / 2, lon0 = (x0 + x1) / 2, [ftX, ftY] = feetPerDegree(lat0);
+  const rx = reach / ftX, ry = reach / ftY, a = sidesInFeet(S, from, lat0, lon0, ftX, ftY), hits = [];
+  const B = L.isLine ? L.featBox : L.xy, w = L.isLine ? 4 : 2;      // A point's box is the point.
+  for (let f = 0; f < nearCount(L); f++) {
+    const b = w * f;
+    if ((f === from && L === S) || B[b + w - 2] < x0 - rx || B[b] > x1 + rx || B[b + w - 1] < y0 - ry || B[b + 1] > y1 + ry) continue;
+    const d = featureGap(a, S.isPolygon, sidesInFeet(L, f, lat0, lon0, ftX, ftY), L.isPolygon, reach);
+    if (d <= reach) hits.push({ f, feet: d });
+  }
+  return hits.sort((x, y) => Math.floor(x.feet + 0.5) - Math.floor(y.feet + 0.5) || nearRecord(L, x.f) - nearRecord(L, y.f));
+}
+
+/** The shortest distance between two features given by their sides; 0 if they touch or overlap, or one is inside the other (a polygon: filled); Infinity if it is more than reach. */
+function featureGap(a, aFilled, b, bFilled, reach) {
+  if (!a.length || !b.length) return Infinity;
+  let best = reach * reach, found = false;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let q = 0; q < b.length; q += 2) {
+    minX = Math.min(minX, b[q]); maxX = Math.max(maxX, b[q]);
+    minY = Math.min(minY, b[q + 1]); maxY = Math.max(maxY, b[q + 1]);
+  }
+  const close = [];                     // Only the sides of a that can be close enough.
+  for (let p = 0; p < a.length; p += 4) {
+    if (Math.max(a[p], a[p + 2]) >= minX - reach && Math.min(a[p], a[p + 2]) <= maxX + reach &&
+        Math.max(a[p + 1], a[p + 3]) >= minY - reach && Math.min(a[p + 1], a[p + 3]) <= maxY + reach) close.push(p);
+  }
+  for (let q = 0; q < b.length && close.length; q += 4) {
+    const x0 = Math.min(b[q], b[q + 2]), x1 = Math.max(b[q], b[q + 2]), y0 = Math.min(b[q + 1], b[q + 3]), y1 = Math.max(b[q + 1], b[q + 3]);
+    for (const p of close) {
+      const gx = Math.max(0, x0 - Math.max(a[p], a[p + 2]), Math.min(a[p], a[p + 2]) - x1);
+      const gy = Math.max(0, y0 - Math.max(a[p + 1], a[p + 3]), Math.min(a[p + 1], a[p + 3]) - y1);
+      if (gx * gx + gy * gy > best) continue;
+      const d = sideGap2(a, p, b, q);
+      if (d <= best) { best = d; found = true; if (d === 0) return 0; }
+    }
+  }
+  // No sides meet: one, or a part of it, may still lie wholly inside the other.
+  if ((aFilled && partInside(a, b)) || (bFilled && partInside(b, a))) return 0;
+  return found ? Math.sqrt(best) : Infinity;
+}
+
+/** Whether the first point of any part of s is inside the polygon. */
+function partInside(polygon, s) {
+  for (let p = 0; p < s.length; p += 4) {
+    if (p > 0 && s[p] === s[p - 2] && s[p + 1] === s[p - 1]) continue;      // The same part goes on.
+    if (insideSides(polygon, s[p], s[p + 1])) return true;
+  }
+  return false;
+}
+
+/** The square of the distance between side p of a and side q of b; 0 if they cross. */
+function sideGap2(a, p, b, q) {
+  const turn = (s, i, x, y) => (s[i + 2] - s[i]) * (y - s[i + 1]) - (s[i + 3] - s[i + 1]) * (x - s[i]);
+  const d1 = turn(b, q, a[p], a[p + 1]), d2 = turn(b, q, a[p + 2], a[p + 3]);
+  const d3 = turn(a, p, b[q], b[q + 1]), d4 = turn(a, p, b[q + 2], b[q + 3]);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(spotGap2(b, q, a[p], a[p + 1]), spotGap2(b, q, a[p + 2], a[p + 3]), spotGap2(a, p, b[q], b[q + 1]), spotGap2(a, p, b[q + 2], b[q + 3]));
+}
+
+/** The square of the distance from (x, y) to side p of s. */
+function spotGap2(s, p, x, y) {
+  const [px, py] = nearestOnSegment(x, y, s[p], s[p + 1], s[p + 2], s[p + 3]);
+  return (px - x) * (px - x) + (py - y) * (py - y);
+}
+
+/** Whether (x, y) is inside the polygon with these sides (holes do not count). */
+function insideSides(s, x, y) {
+  let inside = false;
+  for (let p = 0; p < s.length; p += 4) {
+    if ((s[p + 3] > y) !== (s[p + 1] > y) && x < s[p] + (y - s[p + 1]) * (s[p + 2] - s[p]) / (s[p + 3] - s[p + 1])) inside = !inside;
+  }
+  return inside;
 }
 
 // ======================================================================================
