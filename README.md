@@ -8,7 +8,8 @@ the same tools as the Windows DrawMap:
 
 - Full Extent, Zoom In, Zoom Out, Window (zoom to a window), Drag
 - the pan buttons, mouse-wheel zoom and dragging
-- ID (**Tools ▾ → ID**), which shows a feature's DBF record; choose ID again or press Esc to stop.
+- ID (**Tools ▾ → ID**), which shows a feature's DBF record; choose ID again or press Esc to stop. Click the heading Field or Value
+  in its window to sort the list: increasing, decreasing, then back to the file's order. Copy copies the list in the order shown.
   Click near a point or line, or anywhere inside a polygon: a point or line within a few pixels of the click
   still wins, and inside polygons that overlap (a parcel in a town) the smallest one is chosen.
   For a polygon the first row is **Calculated area**, in square feet and acres, worked out from the shape

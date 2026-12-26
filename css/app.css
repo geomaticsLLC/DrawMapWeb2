@@ -209,7 +209,10 @@ dialog.toolWin[open] { position: fixed; top: 48px; right: 12px; left: auto; bott
 .tableWrap { max-height: 60vh; overflow: auto; border: 1px solid #ccc; }
 #recordTable { border-collapse: collapse; width: 100%; }
 #recordTable th, #recordTable td { border: 1px solid #ddd; padding: 2px 6px; text-align: left; vertical-align: top; }
-#recordTable th { background: #f3f3f3; position: sticky; top: 0; }
+#recordTable th { background: #f3f3f3; position: sticky; top: 0; padding: 0; }
+#recordTable th button { font: inherit; font-weight: 600; width: 100%; text-align: left; padding: 3px 6px; border: 0; background: none; color: inherit; cursor: pointer; }
+#recordTable th button:hover { background: #dfe9f5; }
+#recordTable th button span { margin-left: 6px; font-size: 0.8em; }
 #recordTable td:first-child { white-space: nowrap; width: 160px; }
 #msgDlg { max-width: min(700px, 95vw); }
 #noteDlg { padding: 16px 24px; }

@@ -8,11 +8,11 @@
 // The map image is drawn by a Web Worker (worker.js), OVERSCAN of the map size larger on every
 // side, so dragging shows real map at the edges; the old image is shown moved/scaled meanwhile.
 
-import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=119';
-import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=119';
-import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=119';
-import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=119';
-import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=119';
+import { parseConfig, CONFIG_FILE_NAME, cssColor, parseSuffixCsv, applySuffix, fullToSuffix, inScaleRange } from './config.js?v=120';
+import { pickFolder, folderFromFileList, storedFolder, canPickFolder, readText, findShapeFile, sampleFolder } from './sources.js?v=120';
+import { geodeticDistance, geodeticAzimuth, quadrantBearing } from './geo.js?v=120';
+import { PAGE_DPI, SMALLEST_SYMBOLS, PAPERS, pageInches, pageMapArea, pageFileName, canvasBlob, pagePdf, printHtml } from './savemap.js?v=120';
+import { polygonAreaSqMeters, areaText, featureAreaSqMeters, featureAreaText, parseLatLon, MAX_LAT, MIN_WEST, MAX_WEST } from './areatools.js?v=120';
 
 const MARGIN_MM = 6;
 const MAX_ZOOM = 2 ** 20;
@@ -36,7 +36,7 @@ const $ = (id) => document.getElementById(id);
 // The release number: the ?v=N this file was loaded with (tools/set-version.ps1 raises it); only for loading new files.  The V key shows PUBLISHED.
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') || '?';
 // When this release was published, YYYYMMDD:HH (written by tools/set-version.ps1): the version people see.
-const PUBLISHED = '20261225:11';
+const PUBLISHED = '20261226:05';
 const canvas = $('map');
 let ctx = canvas.getContext('2d');         // Save or Print Map draws on its page meanwhile (see composePage).
 const ui = {
@@ -55,7 +55,7 @@ const ui = {
 };
 
 // ---- Worker requests ----
-const worker = new Worker(new URL('./worker.js?v=119', import.meta.url), { type: 'module' });
+const worker = new Worker(new URL('./worker.js?v=120', import.meta.url), { type: 'module' });
 const pending = new Map();
 let nextId = 1;
 worker.onmessage = (e) => {
@@ -2039,7 +2039,7 @@ const routePending = new Map();
 let routeNextId = 1;
 function routeRequest(type, payload) {
   if (!routeWorker) {
-    routeWorker = new Worker(new URL('./routeworker.js?v=119', import.meta.url), { type: 'module' });
+    routeWorker = new Worker(new URL('./routeworker.js?v=120', import.meta.url), { type: 'module' });
     routeWorker.onmessage = (e) => {
       const m = e.data, p = routePending.get(m.id);
       if (!p) return;
@@ -2629,23 +2629,60 @@ async function identify(p) {
   showRecord(sel, rec);
 }
 
+// The ID window's headings Field and Value sort its list: increasing, then decreasing, then back to
+// the order of the file.  The next record is shown in the same order until the page is closed.
+let recordSort = { column: -1, down: false };      // column: 0 = Field, 1 = Value, -1 = the file's order.
+
+/** rows ([field, value]) in the order chosen; the first areaRows (Calculated area) stay first.  Numbers go by size and before
+ *  text; capitals do not count; a blank value is always last; equal ones keep the file's order.  (As RecordDialog.vb in DrawMapPC2.) */
+function sortRecordRows(rows, areaRows, { column, down }) {
+  if (column < 0) return rows;
+  const body = rows.slice(areaRows).map((row) => {
+    const text = String(row[column] ?? '').trim();
+    const isNumber = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text);
+    return { row, kind: text === '' ? 2 : isNumber ? 0 : 1, value: isNumber ? Number(text) : text.toUpperCase() };
+  });
+  const compare = (a, b) => a.kind - b.kind || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+  const filled = body.filter((b) => b.kind < 2).sort((a, b) => (down ? compare(b, a) : compare(a, b)));
+  return [...rows.slice(0, areaRows), ...filled.map((b) => b.row), ...body.filter((b) => b.kind === 2).map((b) => b.row)];
+}
+
 function showRecord(sel, rec) {
   $('recordTitle').textContent = `DBF Record ${sel.record.toLocaleString()}`;
   $('recordInfo').textContent = `${cfg.layers[sel.layerIndex].displayName}\n` +
     `Record ${sel.record.toLocaleString()}   Lat ${sel.lat.toFixed(6)}   Lon ${sel.lon.toFixed(6)}` +
     (rec.deleted ? '\n(This record is marked as deleted in the .DBF file.)' : '');
-  const body = $('recordTable').tBodies[0];
-  body.innerHTML = '';
   // Polygons: the area calculated from the shape (not from the .DBF file) comes first.
   const sqMeters = sel.parts && /^POLYGON/.test(data.layers[sel.layerIndex].shapeType) ? featureAreaSqMeters(sel.parts) : 0;
-  const rows = sqMeters > 0 ? [{ name: 'Calculated area', value: featureAreaText(sqMeters) }, ...rec.fields] : rec.fields;
-  for (const f of rows) {
-    const tr = body.insertRow();
-    tr.insertCell().textContent = f.name;
-    tr.insertCell().textContent = f.value;
-  }
+  const rows = rec.fields.map((f) => [f.name, f.value]);
+  const areaRows = sqMeters > 0 ? 1 : 0;
+  if (areaRows) rows.unshift(['Calculated area', featureAreaText(sqMeters)]);
+  const headings = [...$('recordTable').tHead.rows[0].cells];
+  const showRows = () => {
+    const body = $('recordTable').tBodies[0];
+    body.innerHTML = '';
+    for (const [name, value] of sortRecordRows(rows, areaRows, recordSort)) {
+      const tr = body.insertRow();
+      tr.insertCell().textContent = name;
+      tr.insertCell().textContent = value;
+    }
+    headings.forEach((th, c) => {
+      const on = recordSort.column === c;
+      th.setAttribute('aria-sort', !on ? 'none' : recordSort.down ? 'descending' : 'ascending');
+      th.querySelector('span').textContent = !on ? '' : recordSort.down ? '\u25BC' : '\u25B2';
+    });
+  };
+  headings.forEach((th, c) => {
+    th.querySelector('button').onclick = () => {
+      if (recordSort.column !== c) recordSort = { column: c, down: false };
+      else if (!recordSort.down) recordSort = { column: c, down: true };
+      else recordSort = { column: -1, down: false };
+      showRows();
+    };
+  });
+  showRows();
   $('recordCopy').onclick = () => {
-    navigator.clipboard.writeText(rows.map((f) => `${f.name}\t${f.value}`).join('\n')).catch(() => {});
+    navigator.clipboard.writeText(sortRecordRows(rows, areaRows, recordSort).map((r) => r.join('\t')).join('\n')).catch(() => {});      // In the order shown.
   };
   // Close keeps ID on for the next click; Cancel (or Esc) ends ID.
   const dlg = $('recordDlg');
@@ -5074,7 +5111,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if (local && params.has('testdata')) {
-    const m = await import('./testhooks.js?v=119');
+    const m = await import('./testhooks.js?v=120');
     m.install({ openFolder, request, routeRequest, getState, setView, invalidate, makePage });
     return;
   }
